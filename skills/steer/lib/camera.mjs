@@ -8,7 +8,7 @@ import { HOME, settings } from './settings.mjs';
 import { change, find, read } from './store.mjs';
 
 const DIR = join(HOME, 'pics'), RATIO = 4 / 3, WIDE = { width: 1180, height: 760 }, PHONE = { width: 390, height: 700, phone: true };
-// a picture of each card: as it's lit, or `clean` without the dark round it, or `before`
+// a picture of each card: as it's lit, or `clean` without the dark round it, or `before`, or each go at it (`g` and when)
 export const file = (id, kind) => { const f = join(DIR, `${id}${kind ? '.' + kind : ''}.webp`); return kind === 'clean' && !existsSync(f) ? join(DIR, id + '.webp') : f; };
 const save = (id, kind, b) => { const to = join(DIR, `${id}${kind ? '.' + kind : ''}.webp`); mkdirSync(DIR, { recursive: true }); writeFileSync(to + '.new', b); renameSync(to + '.new', to); return to; };
 const at = (x, more = '') => `${settings.address}/?only=${encodeURIComponent(x.id)}${more}#${x.id}`;
@@ -19,7 +19,7 @@ function round(s, b) {
   const put = (mid, size, from, room) => Math.max(from, Math.min(from + room - size, mid - size / 2));
   return { x: put(s.x + s.width / 2, width, b.x, b.width), y: put(s.y + s.height / 2, height, b.y, b.height), width, height };
 }
-const SEE = `(() => { const o = panes[0]; if (!o) return {}; const r = e => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; }, i = r(o.i), k = i.width / o.i.offsetWidth; return { over: !!o.over, ready: o.i.classList.contains('in'), box: r(o.box), spot: o.spot && { x: i.x + o.spot.x * k, y: i.y + o.spot.y * k, width: o.spot.w * k, height: o.spot.h * k }, key: JSON.stringify(o.spot) }; })()`;
+const SEE = `(() => { const o = panes[0]; if (!o) return {}; const r = e => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; }, i = r(o.i), k = i.width / o.i.offsetWidth; return { over: !!o.over, ready: !!o.loaded, box: r(o.box), spot: o.spot && { x: i.x + o.spot.x * k, y: i.y + o.spot.y * k, width: o.spot.w * k, height: o.spot.h * k }, key: JSON.stringify(o.spot) }; })()`;
 // the biggest picture near the top, for something with no steps to play
 const BIGGEST = q => `(() => { const r = e => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; }; if (window === top) return null; const q = ${JSON.stringify(q || '')}; if (q) { const e = document.querySelector(q); if (e) { e.scrollIntoView({ block: 'center' }); return r(e); } return null; }
   const area = b => Math.min(b.width, innerWidth) * Math.max(0, Math.min(innerHeight, b.y + b.height) - Math.max(0, b.y)); return [...document.querySelectorAll('img,canvas,video,iframe,picture,svg')].map(r).filter(b => b.width > 240 && b.height > 140 && b.y < innerHeight * .8).sort((a, b) => area(b) - area(a))[0] || null; })()`;
@@ -48,13 +48,13 @@ export async function picture(id) {
   } finally { await c.close(); }
 }
 
-// How it looks now, before anybody changes it, after the same steps. Before and after puts it beside the real thing
-export async function asItWas(id) {
+// All of it as it looks now, after the same steps: before anybody changes it, and again each time it's put up. Before and after puts these beside the real thing
+export async function asItWas(id, kind = 'before') {
   const x = find(read(), id), c = await chrome(x.url ? WIDE : PHONE);
   try {
     await c.go(at(x, '&flat')); await c.until('typeof panes !== "undefined" && panes.length > 0', 15000);
     if (await c.run('canPlay(item(cur))')) await c.until('panes[0].over || panes[0].spot', 40000); else await c.until(`(${SEE}).ready`, 20000);
-    await c.nap(700); return save(id, 'before', await c.shot({ type: 'webp' }));
+    await c.nap(700); return save(id, kind, await c.shot({ type: 'webp' }));
   } finally { await c.close(); }
 }
 
@@ -63,14 +63,14 @@ export async function tryIt(id) {
   const x = find(read(), id), dir = join(tmpdir(), 'steer-try'); mkdirSync(dir, { recursive: true }); let bad = 0;
   const one = async (name, size, steps, was) => {
     const c = await chrome({ ...size, dark: process.env.STEER_DARK === '1' }), lost = new Set(), snap = async f => { const p = join(dir, `${id}-${f}.png`); writeFileSync(p, await c.shot()); console.log(p); };
-    const state = () => c.run('panes.map(o => ({ name: o.name || "now", lost: o.lost || [] }))');
+    const state = () => c.run('panes.map(o => ({ old: o.old, name: o.name, lost: o.lost || [] }))');
     try {
       await c.go(at(x)); await c.until('typeof panes !== "undefined" && panes.length > 0', 15000);
       if (!steps || !await c.run('canPlay(item(cur))')) { await c.until(`(${SEE}).ready`, 20000); await c.nap(1200); await snap(name); } else {
         await c.until('panes[0]?.spot || +document.body.dataset.played'); await c.nap(900); await snap(`${name}-lit`); await c.until('+document.body.dataset.played >= 1');
         for (const o of await state()) for (const l of o.lost) lost.add(l);
       }
-      if (was && await c.run('canTwo(item(cur))')) { await c.run('compare(true)'); await c.until(steps ? '+document.body.dataset.played >= 2' : 'panes.length > 1'); await c.nap(900); await snap(`${name}-before-after`); for (const o of await state()) for (const l of o.lost) o.name === 'Before' ? console.log(`${name}: Before has no "${l}", which is fine if it's new.`) : lost.add(l); }
+      if (was && await c.run('canTwo(item(cur))')) { await c.run('compare(true)'); await c.until(steps ? '+document.body.dataset.played >= 2' : 'panes.length > 1'); await c.nap(900); await snap(`${name}-before-after`); for (const o of await state()) for (const l of o.lost) o.old ? console.log(`${name}: ${o.name} has no "${l}", which is fine if it's new.`) : lost.add(l); }
     } catch (e) { bad = 1; console.log(`${name}: ${e.message}`); await snap(`${name}-stuck`).catch(() => {}); }
     for (const l of lost) { bad = 1; console.log(`${name}: couldn't do "${l}"`); }
     for (const e of new Set(c.errors)) console.log(`${name}: an error in the page: ${e.slice(0, 160)}`);
@@ -89,10 +89,11 @@ export async function pictures() {
   if (busy || !other && !browser()) return;
   const x = read().items.find(x => x.state === 'ready' && (x.url || x.phone) && x.pic !== x.at && (goes.get(x.id + x.at) || 0) < 3); if (!x) return;
   busy = true; const k = x.id + x.at; goes.set(k, (goes.get(k) || 0) + 1);
-  try { await (other ? (await import(other)).default : picture)(x.id); change(all => { const y = find(all, x.id); if (y) y.pic = x.at; }); } catch (e) { console.error(new Date().toISOString(), 'picture', x.id, e.message); } finally { busy = false; }
+  try { await (other ? (await import(other)).default : picture)(x.id); change(all => { const y = find(all, x.id); if (y) y.pic = x.at; }); if (!other && x.goes?.length && !settings.before?.(x, x.url || x.phone)) await asItWas(x.id, 'g' + x.goes.at(-1).at); } catch (e) { console.error(new Date().toISOString(), 'picture', x.id, e.message); } finally { busy = false; }
 }
 // a card that's been taken off takes its pictures with it
 export function tidy() {
   if (!existsSync(DIR)) return; const ids = new Set(read().items.map(x => x.id));
-  for (const f of readdirSync(DIR)) if (!ids.has(f.split('.')[0])) rmSync(join(DIR, f));
+  const goes = new Set(read().items.flatMap(x => (x.goes || []).map(g => `${x.id}.g${g.at}.webp`)));
+  for (const f of readdirSync(DIR)) if (!ids.has(f.split('.')[0]) || /\.g\d+\.webp$/.test(f) && !goes.has(f)) rmSync(join(DIR, f));
 }

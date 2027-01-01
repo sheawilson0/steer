@@ -60,7 +60,7 @@ h2{font-size:24px;font-weight:700;letter-spacing:-.018em;line-height:1.2;text-wr
 /* each button's key, shown where its icon was when it's pointed at, so nothing moves */
 @media(hover:hover){[data-key]{position:relative}[data-key]:hover svg{opacity:0}[data-key]:hover:before{content:attr(data-key);position:absolute;left:11px;width:17px;text-align:center;font-weight:650;color:var(--ink)}#ask[data-key]:hover:before{position:static;width:18px;margin:0 -20px 0 -6px}.b[data-n]{position:relative;padding:9px 22px}.b[data-n]:hover:after{content:attr(data-n);position:absolute;right:0;width:22px;text-align:center;font-size:13px;font-weight:600;opacity:.65}}
 #frame{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px;flex:1;min-height:200px}
-.pane{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}.pane>b{padding:0 4px 7px;font-weight:600}.pane.was>b{color:var(--mid)}
+.pane{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}.pane>b{padding:0 4px 7px;font-weight:600}.pane.was>b{color:var(--mid)}.pane>b:has(button){display:flex;gap:2px;padding-left:0}.pane>b button{padding:5px 11px;margin:-5px 0;border-radius:9px;color:var(--mid);transition:background .15s,color .15s}#frame:has(.pane>b button) .pane>b{padding-bottom:11px}.pane>b button:hover{background:var(--hov);color:var(--ink)}.pane>b button[aria-pressed=true]{background:var(--sel);color:var(--ink)}
 .pane>div{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:var(--sheet);box-shadow:var(--sh)}
 .pane>div>:is(iframe,img){position:absolute;left:0;top:0;border:0;max-width:none;transform-origin:0 0;opacity:0;transition:opacity .25s;background:var(--sheet)}.pane>div>.in{opacity:1}.pane>div>.cam{transition:opacity .25s,transform .75s cubic-bezier(.3,.7,.1,1)}
 .pane>div>button{position:absolute;inset:0;width:100%;cursor:pointer}
@@ -98,7 +98,7 @@ body.rest #ask{visibility:hidden}   /* the box is already open */
  #back{display:flex;align-items:center;min-width:44px;min-height:44px;margin:-9px -8px 0 -10px;justify-content:center}
  #top{gap:4px;padding-bottom:12px}h2{font-size:20px}#what{font-size:15px;line-height:1.4;margin-top:3px}#full{display:none}#top{flex-wrap:wrap}#tools{width:100%;margin:0 0 -6px;padding-left:23px}#tools:not(:has(button:not([hidden]))){display:none}.t{min-height:44px;font-size:15px}
  #asked{grid-template-columns:minmax(0,1fr);gap:4px;order:0;padding-left:30px;font-size:14.5px}#asked ul{flex-direction:column;gap:3px}#asked ul:empty{display:none}#told{min-height:40px;margin-bottom:-4px;justify-self:start;padding-right:14px}#words{max-height:min(118px,14dvh);margin-top:3px}
- #frame{grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:minmax(0,1fr);gap:10px}.pane>b{padding-bottom:5px}#hint button{padding:5px 12px}#big{padding:64px 12px 20px}.shot{width:104px;height:76px}.off{width:40px;height:40px}.off:before{inset:7px}
+ #frame{grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:minmax(0,1fr);gap:10px}.pane>b{padding-bottom:5px}.pane>b button{padding:9px 13px}#frame:has(.pane>b button){padding-top:8px}#hint button{padding:5px 12px}#big{padding:64px 12px 20px}.shot{width:104px;height:76px}.off{width:40px;height:40px}.off:before{inset:7px}
  #stage.words #what{font-size:17px}#stage.words{padding-top:max(12px,env(safe-area-inset-top))}body.rest #ask{visibility:visible}
  .lately{margin-top:30px;padding:0 10px}.lately>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.lately button{font-size:15px}.lately button:nth-child(5){display:none}
  #acts{padding:12px 0 8px}.b{padding:9px 15px}
@@ -158,7 +158,7 @@ function side() {
     h.innerHTML = ICON[s] + '<span></span><b></b><svg class="go" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 2.500L8 6l-3.500 3.500"/></svg>'; h.children[1].textContent = name; h.children[2].textContent = A.length;
     h.onclick = () => { open[s] = !on; localStorage.setItem('steer-open', JSON.stringify(open)); side(); }; out.push(h); if (!on) return;
     if (s === 'making') A.sort((a, b) => !!a.next - !!b.next);
-    for (const x of A) { const r = put(el(s === 'making' || x.state === 'sent' ? 'div' : 'button', 'thin' + (s === 'making' && !x.next ? ' busy' : '')), x, s); r.append(el('span', '', x.title)); if (s === 'making' && (x.next || x.ask)) r.append(el('small', '', x.alone ? 'No agent yet' : x.ask ? 'Sorting' : 'Next')); }
+    for (const x of A) { const r = put(el(s === 'making' || x.state === 'sent' ? 'div' : 'button', 'thin' + (s === 'making' && !x.next && !x.cold ? ' busy' : '')), x, s); r.append(el('span', '', x.title)); if (s === 'making' && (x.next || x.ask || x.cold)) { r.append(el('small', '', x.alone ? 'No agent yet' : x.cold ? 'Open Codex' : x.ask ? 'Sorting' : 'Next')); if (x.cold) r.title = 'Open that conversation in Codex and it carries on from what you said'; } }
   });
   if (!S.items.length && narrow.matches) out.push(el('p', '', 'Ask for something and it turns up here when it’s ready to look at.')); const l = !n && narrow.matches && lately(); if (l) out.push(l);
   box.replaceChildren(...out); box.scrollTop = top; for (const e of box.querySelectorAll('.thin')) if (e.firstChild.scrollWidth > e.firstChild.clientWidth) e.title = e.firstChild.textContent;
@@ -185,19 +185,27 @@ const SEEN = 'steer-seen', seenAt = JSON.parse(localStorage.getItem(SEEN) || '{}
 let panes = [], two = false, want = false, playing = false, setOf = null, waitT;
 const stepsOf = x => (narrow.matches ? x?.showPhone : x?.show) || null, liveOf = x => (narrow.matches ? x?.livePhone : x?.live) || null, linkOf = x => liveOf(x)?.url;
 const beforeUrl = b => b.keep ? `${b.url}#${encodeURIComponent(JSON.stringify(setOf || {}))}` : b.url;   /* an app can send its own settings over, so the only difference is the change */
-const canPlay = x => !!stepsOf(x) && !!liveOf(x)?.plays, canTwo = x => !!liveOf(x)?.before && (!stepsOf(x) || stepsOf(x).some(s => s[0] === 'look'));
-function pane(url, name, pic) {
-  const p = el('div', 'pane' + (name === 'Before' ? ' was' : '')), box = el('div'), i = el(pic ? 'img' : 'iframe'); if (name) p.append(el('b', '', name));
-  if (pic) i.alt = 'How it was'; else { i.allow = 'microphone; clipboard-write; clipboard-read; fullscreen'; i.title = name || 'The live thing'; } i.onload = () => i.classList.add('in'); i.src = pic || url; box.append(i); p.append(box);
+const canPlay = x => !!stepsOf(x) && !!liveOf(x)?.plays, olds = x => { const l = liveOf(x); return l ? [l.before && { ...l.before, name: 'Before' }, ...(l.goes || [])].filter(Boolean) : []; }, canTwo = x => olds(x).length > 0 && (!stepsOf(x) || stepsOf(x).some(s => s[0] === 'look'));
+function pane(url, name, pic, old) {
+  const p = el('div', 'pane' + (old ? ' was' : '')), box = el('div'), i = el(pic ? 'img' : 'iframe'); if (name) p.append(old ? goes(name) : el('b', '', name));
+  if (pic) i.alt = 'How it was'; else { i.allow = 'microphone; clipboard-write; clipboard-read; fullscreen'; i.title = name || 'The live thing'; } i.onload = () => { i.classList.add('in'); o.loaded = true; }; i.src = pic || url; box.append(i); p.append(box);
   if (name) { const b = el('button'); b.setAttribute('aria-label', 'Back to using it'); b.onclick = () => compare(false); box.append(b); }
-  const o = { p, box, i, url, name, pic, ready: !!pic, over: !!pic, spot: null }; panes.push(o); $('frame').append(p); fit(); return o;
+  const o = { p, box, i, url, name, pic, old, ready: !!pic, over: !!pic, spot: null }; panes.push(o); $('frame').append(p); fit(); return o;
+}
+/* How it was and each go since, named above the one that's showing. They're all in one place, so pressing another swaps it where it is */
+let went = -1;
+function goes(name) { const L = olds(item(cur)), b = el('b'); if (L.length < 2) { b.textContent = name; return b; } b.append(...L.map((g, i) => { const e = el('button', '', g.name); e.setAttribute('aria-pressed', g.name === name); e.onclick = () => flick(i); return e; })); return b; }
+function flick(i) {
+  const L = olds(item(cur)), g = L[i], o = panes.find(o => o.old); if (!two || !g || i === went) return; went = i; if (!o?.pic || !g.pic) return compare(true);
+  o.name = g.name; o.i.src = o.pic = g.pic; o.p.firstElementChild.replaceWith(goes(g.name));
 }
 function clear() { clearTimeout(waitT); panes = []; playing = want = false; $('frame').replaceChildren(); }
 function frame(url, x) { if (!two && panes[0]?.url === url && panes.length === 1) return; two = false; $('two').setAttribute('aria-pressed', false); clear(); if (!url) return; pane(url); want = canPlay(x) && (ONLY || seenAt[x.id] !== x.at && document.activeElement !== ta); }
+const then = () => { const L = olds(item(cur)); return L[went] || L.at(-1); };   /* to begin with, the last one they saw */
 function compare(on) {
-  const x = item(cur); if (!canTwo(x)) return; clear(); two = on; $('two').setAttribute('aria-pressed', on);
+  const x = item(cur); if (!canTwo(x)) return; if (on && !two) went = olds(x).length - 1; clear(); two = on; $('two').setAttribute('aria-pressed', on);
   if (!on) { pane(linkOf(x)); return; }
-  const b = liveOf(x).before, play = canPlay(x); want = play; if (b.pic) pane('', 'Before', b.pic); else if (!b.keep || setOf) pane(beforeUrl(b), 'Before'); pane(linkOf(x), 'Now');
+  const b = then(), play = canPlay(x); want = play; if (b.pic) { pane('', b.name, b.pic, true); for (const g of olds(x)) if (g.pic) new Image().src = g.pic; } else if (!b.keep || setOf) pane(beforeUrl(b), b.name, '', true); pane(linkOf(x), 'Now');
   if (play) waitT = setTimeout(() => { if (two && want) { say('Couldn’t show the one before'); compare(false); } }, 15000);
 }
 function replay() { const x = item(cur); if (!canPlay(x)) return; const w = two; clear(); if (w) return compare(true); pane(linkOf(x)); want = true; }
@@ -216,8 +224,9 @@ const tell = (o, m) => o.i.contentWindow?.postMessage({ steer: true, review: tru
 function begin() { const x = item(cur); if (!want || !panes.length || !panes.every(o => o.ready) || two && panes.length < 2) return; want = false; playing = true; clearTimeout(waitT); seenAt[x.id] = x.at; localStorage.setItem(SEEN, JSON.stringify(seenAt)); for (const o of panes) { if (o.pic) continue; o.spot = null; o.over = false; o.i.classList.add('cam'); tell(o, { play: stepsOf(x), hold: two || FLAT }); } }
 addEventListener('message', e => {
   const o = panes.find(o => o.i.contentWindow === e.source), m = e.data; if (!o || !(m?.steer || m?.review) || e.origin !== new URL(o.url).origin) return;
-  if (m.ready) { o.ready = true; tell(o, { hello: true }); if (o.name !== 'Now' || setOf || !liveOf(item(cur))?.before?.keep) begin(); }
-  if (m.here && o.name !== 'Before') { setOf = m.set || {}; if (two && panes.length === 1) { const b = pane(beforeUrl(liveOf(item(cur)).before), 'Before'); $('frame').prepend(b.p); } else begin(); }
+  if (m.paint) return o.i.classList.add('in');
+  if (m.ready) { o.ready = true; tell(o, { hello: true }); if (o.name !== 'Now' || setOf || !then()?.keep) begin(); }
+  if (m.here && !o.old) { setOf = m.set || {}; if (two && panes.length === 1) { const g = then(), b = pane(beforeUrl(g), g.name, '', true); $('frame').prepend(b.p); } else begin(); }
   if (m.spot) { o.spot = m.spot; fit(); }
   if (m.done || m.theirs || m.his) { o.over = true; o.lost = m.lost; if (!two) { o.spot = null; fit(); } if (panes.every(o => o.over)) { playing = false; if (m.done && document.activeElement === o.i) { o.i.blur(); focus(); } document.body.dataset.played = (document.body.dataset.played | 0) + 1; } }
 });
@@ -311,13 +320,13 @@ addEventListener('dragover', e => { if (!e.dataTransfer?.types.includes('Files')
 addEventListener('drop', e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); over(false); if ($('say').offsetParent !== null) add(e.dataTransfer.files); });
 ta.oninput = () => { const k = key(); if (k) { if (ta.value) drafts[k] = ta.value; else { delete drafts[k]; const x = item(k); if (x) delete x.draft; } keep(); } typed(); };
 addEventListener('keydown', e => { if (e.key !== 'Tab' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || document.activeElement !== ta && document.activeElement !== document.body) return; if (take()) e.preventDefault(); });
-/* R plays it again, B is before and after, 1 to 4 press an answer, N asks for something, Esc leaves the box so these work */
+/* R plays it again, B is before and after (left and right go through the goes), 1 to 4 press an answer, N asks for something, Esc leaves the box so these work */
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('big').open) return; if (e.key === 'Escape' && document.activeElement === ta) return ta.blur(); if (/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)) return;
   const x = item(cur), k = e.key.toLowerCase(), to = k === 'r' && !asking && canPlay(x) ? replay : k === 'b' && !asking && canTwo(x) ? () => compare(!two) : k === 'n' ? () => !cur || asking ? ta.focus() : $('ask').click() : /^[1-4]$/.test(k) && !asking ? () => $('acts').children[k - 1]?.click() : null; if (to) { e.preventDefault(); to(); }
 });
 ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !narrow.matches) { e.preventDefault(); answer(''); } };
-addEventListener('keydown', e => { if (e.target === ta || e.metaKey || e.ctrlKey || e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return; const L = of('ready'), i = L.findIndex(x => x.id === cur), x = L[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (x) { e.preventDefault(); pick(x.id); } });
+addEventListener('keydown', e => { if (e.target === ta || e.metaKey || e.ctrlKey || e.altKey || !/^Arrow/.test(e.key)) return; if (/Left|Right/.test(e.key)) { if (two) { e.preventDefault(); flick(went + (e.key === 'ArrowRight' ? 1 : -1)); } return; } const L = of('ready'), i = L.findIndex(x => x.id === cur), x = L[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (x) { e.preventDefault(); pick(x.id); } });
 narrow.addEventListener('change', () => { document.body.classList.remove('in'); side(); stage(); });
 addEventListener('hashchange', () => { const x = item(location.hash.slice(1)); if (x) pick(x.id, true); });
 

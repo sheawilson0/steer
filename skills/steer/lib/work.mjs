@@ -1,8 +1,8 @@
-// Gets an answer to an agent. In T3 Code it goes straight to the thread that made the thing, or to a fresh one. Anywhere else an agent waits for it with `steer wait`.
+// Gets an answer to an agent. In T3 Code it goes straight to the thread that made the thing, or to a fresh one. In Codex it goes into the conversation that made it. Anywhere else an agent waits for it with `steer wait`.
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { HOME, settings } from './settings.mjs';
 import { change, find, handed, kin, read } from './store.mjs';
 
@@ -18,7 +18,18 @@ const sh = (cmd, args, { input = '', cwd } = {}) => new Promise((ok, no) => {
 export const thread = id => t3 ? sh(t3, ['thread', 'show', id, '--json']).then(s => JSON.parse(s).thread).catch(() => null) : Promise.resolve(null);
 const working = t => !t.pendingRequestCount && (['queued', 'preparing', 'starting', 'running', 'waiting'].includes(t.status) || t.pendingBackgroundTasks?.length > 0);
 export const root = (dir = process.cwd()) => { if (settings.dir) return settings.dir; try { return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return dir; } };
-const t3Has = x => t3 && (x.thread || x.dir && !listening(x.dir));   // one made outside T3 Code belongs to whoever's waiting for it
+const t3Has = x => t3 && (x.thread || !x.codex && x.dir && !listening(x.dir));   // one made outside T3 Code belongs to whoever's waiting for it
+
+// The Codex conversation this is running in, when an answer can be put into it from outside. One that only runs once (`codex exec`) is gone by then
+export function codex() {
+  const id = env.CODEX_THREAD_ID; if (!id || env.T3CODE_THREAD_ID || process.platform === 'win32') return null;
+  const bin = env.STEER_CODEX || (env.PATH || '').split(delimiter).map(d => join(d, 'codex')).find(existsSync); if (!bin) return null;
+  try {
+    execFileSync(bin, ['queue', '--help'], { stdio: 'ignore', timeout: 5000 });
+    if (!env.STEER_CODEX) for (let pid = process.ppid, i = 0; pid > 1 && i < 12; i++) { const [, up, what] = /^\s*(\d+)\s+(.*)/.exec(execFileSync('ps', ['-o', 'ppid=,args=', '-p', String(pid)], { encoding: 'utf8' })) || []; if (/(^|\/)codex(\.js)?\s(.*\s)?exec\s/.test(what + ' ')) return null; pid = +up || 0; }
+  } catch { return null; }
+  return { id, bin };
+}
 
 // ---- what agents are told. Any of these can be replaced in settings.words, which gets the same card and the same pieces ----
 export const state = { ready: 'waiting to be looked at', sent: 'just answered', making: 'being made', later: 'parked', done: 'done' };
@@ -54,7 +65,7 @@ async function give(x) {
     if (!to) throw new Error('T3 gave no thread');
   }
   const was = x.ask ? '' : await settings.was?.(x);
-  change(all => { const y = find(all, x.id); if (!y) return; y.thread = to; if (was && !y.more) y.was = was; taken(y); });
+  change(all => { const y = find(all, x.id); if (!y) return; y.thread = to; if (was && !y.more && !y.goes?.length) y.was = was; taken(y); });
 }
 function taken(y) { if (!y.more) handed(y); for (const k of ['more', 'todo', 'asked', 'quiet', 'error']) delete y[k]; y.at = Date.now(); }
 const failed = (id, why) => change(all => {
@@ -67,8 +78,14 @@ const failed = (id, why) => change(all => {
 const same = (x, y) => T.worktree ? !!y.part && y.part === x.part && y.dir === x.dir : y.dir === x.dir && y.thread !== x.thread;
 let busy = false;
 export async function handOut() {
-  if (busy || !t3) return; busy = true;
+  if (busy) return; busy = true;
   try {
+    for (const x of read().items.filter(x => x.state === 'making' && x.todo && x.codex && !t3Has(x))) {
+      const say = `${x.ask ? alone(x) : words.again(x, bits(x))}\n\nStart with \`${CMD} making ${x.id}\`, so the page knows you have it.`;
+      try { await sh(x.codex.bin, ['queue', '--thread', x.codex.id, '--message', say]); change(all => { const y = find(all, x.id); if (y) { taken(y); y.gave = y.at; } }); }
+      catch (e) { console.error(new Date().toISOString(), x.id, e.message); failed(x.id, 'That didn’t reach Codex. Your words are still here.'); }
+    }
+    if (!t3) return;
     const seen = new Set();
     for (;;) {
       const M = read().items.filter(x => x.state === 'making'), on = M.filter(x => !x.todo && x.thread && !x.ask);
@@ -98,11 +115,14 @@ export async function lookIn() {
   } finally { looking = false; }
 }
 
+// given to one agent to sort and then do, when there's no T3 Code to give each job an agent of its own
+const alone = (x, more = 'Each one then comes to you here, one at a time.') => words.sort(x, bits(x)).replace('Each gets an agent of its own.', more);
+
 // ---- anywhere else: an agent that waits ----
 const EARS = join(HOME, 'waiting');
 export const listening = dir => existsSync(EARS) && readdirSync(EARS).some(f => { try { const e = JSON.parse(readFileSync(join(EARS, f), 'utf8')); return Date.now() - e.at < 8000 && (!dir || e.dir === dir); } catch { return false; } });
 // whether anybody will pick this up
-export const reaches = x => !!t3Has(x) || listening(x.dir);
+export const reaches = x => !!t3Has(x) || !!x.codex || listening(x.dir);
 export async function waitFor(id, dir, minutes) {
   const me = join(EARS, process.pid + '.json'), end = Date.now() + minutes * 60000; mkdirSync(EARS, { recursive: true });
   const stop = () => rmSync(me, { force: true }); process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
@@ -110,7 +130,7 @@ export async function waitFor(id, dir, minutes) {
   for (let n = 0; Date.now() < end; n++) {
     if (n % 3 === 0) writeFileSync(me, JSON.stringify({ at: Date.now(), dir }));
     const all = read(), x = all.items.find(x => x.state === 'making' && x.todo && mine(x));
-    if (x) { const say = x.ask ? words.sort(x, bits(x)).replace('Each gets an agent of its own.', 'Then do them yourself, one at a time: `wait` hands you the next.') : words.again(x, bits(x)); change(all => { const y = find(all, x.id); if (y) taken(y); }); return say; }
+    if (x) { const say = x.ask ? alone(x, 'Then do them yourself, one at a time: `wait` hands you the next.') : words.again(x, bits(x)); change(all => { const y = find(all, x.id); if (y) taken(y); }); return say; }
     const one = id && find(all, id); if (id && (!one || ['done', 'later'].includes(one.state))) return one?.state === 'later' ? `They've parked "${id}" for later. There's nothing to do on it now.` : `They're happy with "${id}". There's nothing left to do on it.`;
     await new Promise(r => setTimeout(r, 1000));
   }

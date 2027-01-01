@@ -7,7 +7,7 @@ Your agents do the work. You look at it on one page, a card at a time, and say w
 Agents report back in chat, so you end up reading about work instead of looking at it. Steer is a skill that teaches them to put the real thing in front of you instead:
 
 - **It plays the change for you.** A pointer does the steps on your actual app, then lights up what's different. Press Replay to see it again, or take over and use it yourself.
-- **Before and after**, side by side, close up on the part that changed.
+- **Before and after**, side by side, close up on the part that changed. Every go is kept, so you can flick back through them in the same spot.
 - **You answer underneath.** Press Happy, pick one, or type, talk or paste a picture. The agent does it and the card comes back saying which of the things you asked for it did.
 - **Ask for something new** and it turns up as a card when it's ready.
 
@@ -37,7 +37,14 @@ Your cards are kept in a folder of their own, `~/.steer`. For a newer version, a
 
 ## Which agents
 
-Any that can run a command, such as Codex and Claude Code. The agent waits for your answer once its card is up. In [T3 Code](https://github.com/pingdotgg/t3code) it doesn't have to: your answer goes straight back to the thread that did the work, and wakes it.
+Any that can run a command. Once its card is up the agent finishes, and your answer wakes it in the conversation that did the work:
+
+| | How your answer gets back |
+| --- | --- |
+| [T3 Code](https://github.com/pingdotgg/t3code) | Straight to the thread |
+| Codex | Straight into the conversation. If you've closed it, it's there when you open it again |
+| Claude Code | It listens in the background, as long as its window is open |
+| Anything else | The agent stays and waits for you |
 
 ## What it can show
 
@@ -45,7 +52,7 @@ Anything running on your computer (`localhost`) and any file: a page, a picture,
 
 ## Keys
 
-R replays, B is before and after, 1 to 4 press an answer, N asks for something new, and the arrows move through the list. Each one shows when you point at its button.
+R replays, B is before and after (left and right go back through the goes), 1 to 4 press an answer, N asks for something new, and the arrows move through the list. Each one shows when you point at its button.
 
 ## Make it yours
 

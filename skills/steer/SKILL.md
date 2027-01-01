@@ -29,9 +29,9 @@ In a sandbox, ask to run it outside, every time: it keeps a small server going, 
 4. **Look at what they'll see.** Run `try <id>` and open the pictures it saves. Done when the right thing is lit and the difference between Before and Now is plain. If it isn't, fix the steps and run `ready` again.
 
 5. **Get their answer.** `ready` ends by saying how it reaches you, and it's one of two:
-   - *It comes back by itself* (T3 Code). Finish your turn.
-   - *`wait <id>`*. The job isn't over when the card's up: nothing else can wake you, so if you finish now they answer nobody. Tell them it's on the page, then run `wait`, and run it again each time it says there's no answer yet. It lasts nine minutes, so give it a ten-minute timeout. Done when it prints what they said.
-6. **Do what they said.** `making <id>`, the work, then `ready` with the same id, so it comes back as Look again. Happy means it's finished.
+   - *It comes back by itself* (Codex, T3 Code). Finish your turn.
+   - *`wait <id>`*. The job isn't over when the card's up: if nothing's waiting, they answer nobody. Tell them it's on the page, then run `wait`. Where a background command wakes you when it ends (Claude Code), run it in the background with the longest timeout you can and finish your turn. Anywhere else, keep it in front with a ten-minute timeout, and run it again each time it says there's no answer yet. Done when it prints what they said.
+6. **Do what they said.** `making <id>`, the work, then `ready` with the same id, so it comes back as Look again, with each go before it kept beside it. Happy means it's finished.
 
 A question, or an answer to one, is a card with words only: leave out `--url`.
 

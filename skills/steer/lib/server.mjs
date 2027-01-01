@@ -7,7 +7,7 @@ import { live } from './live.mjs';
 import { HOME, ROOT, settings, VERSION } from './settings.mjs';
 import { BIGGEST, bytes, keep, MOST, shot, tidyShots, TYPES, withShots } from './shots.mjs';
 import { change, find, read } from './store.mjs';
-import { handOut, lookIn, reaches } from './work.mjs';
+import { handOut, lookIn, reaches, t3 } from './work.mjs';
 
 const ORIGINS = [settings.address, ...settings.origins, `http://127.0.0.1:${settings.port}`, `http://localhost:${settings.port}`], HOSTS = new Set(ORIGINS.map(o => new URL(o).host)), timers = new Map();
 const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/dm.woff2': ['dm.woff2', 'font/woff2'], '/icon.svg': ['icon.svg', 'image/svg+xml'] };
@@ -29,20 +29,25 @@ function send(id) {
 const later = (id, ms = settings.undo) => { clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => send(id), ms)); };
 
 // What the page is told about a card. Who's on it, and what was said to them, stays here
+const COLD = +(process.env.STEER_COLD || 60000);   // how long Codex can have an answer without starting on it, before they're told to open it
 const KEYS = ['id', 'title', 'what', 'url', 'phone', 'real', 'state', 'choices', 'ends', 'again', 'at', 'error', 'draft', 'shots', 'guess', 'show', 'showPhone', 'pending', 'ask', 'pic', 'points', 'words', 'also'];
+const nth = i => `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth'][i] || i + 1 + 'th'} go`;
 async function show(only) {
   const a = read(), L = only ? a.items.filter(x => x.id === only) : a.items, many = new Set(a.items.map(x => x.dir).filter(Boolean)).size > 1;
   const items = await Promise.all(L.map(async x => {
     const o = Object.fromEntries(KEYS.filter(k => x[k] !== undefined).map(k => [k, x[k]])); o.next = !!x.todo && !x.ask;
-    if (x.todo && !reaches(x)) o.alone = true;
+    if (x.todo && !reaches(x)) o.alone = true; if (x.state === 'making' && x.gave && Date.now() - x.gave > COLD) o.cold = true;
     if (many && x.dir) o.project = x.dir.split(/[\\/]/).pop();
     if (x.pending) o.to = endOf(x, x.pending) || 'making';
     const before = k => settings.before?.(x, x[k]) || (x.before?.startsWith('http') ? { url: x.before } : (k === 'url' || !x.url) && existsSync(file(x.id, 'before')) ? { pic: `/pic/${x.id}.before.webp?v=${x.beforeAt || 0}` } : null);
-    if (['ready', 'sent', 'done', 'later'].includes(x.state) || only) for (const [k, to] of [['url', 'live'], ['phone', 'livePhone']]) if (x[k]) { o[to] = await live(x[k]); const b = before(k); if (b) o[to].before = b.url && !settings.before ? { url: (await live(b.url)).url } : b; }
+    // the goes before this one: the thing itself as it was then, where that can be had, or a picture
+    const went = k => (x.goes || []).slice(0, -1).map((g, i) => { const b = g.was && settings.before?.({ ...x, was: g.was }, x[k]) || ((k === 'url' || !x.url) && existsSync(file(x.id, 'g' + g.at)) ? { pic: `/pic/${x.id}.g${g.at}.webp` } : null); return b && { ...b, name: nth(i + (x.gone || 0)) }; }).filter(Boolean);
+    if (['ready', 'sent', 'done', 'later'].includes(x.state) || only) for (const [k, to] of [['url', 'live'], ['phone', 'livePhone']]) if (x[k]) { o[to] = await live(x[k]); const b = before(k); if (b) o[to].before = b.url && !settings.before ? { url: (await live(b.url)).url } : b; const w = went(k); if (w.length) o[to].goes = w; }
     if (only) Object.assign(o, { state: 'ready', choices: [], error: undefined, pending: undefined });   // for the camera: nothing on it can be answered
     return o;
   }));
-  return { n: a.n, items, set: { name: settings.name, real: settings.real, agent: reaches({ ask: true, dir: a.dir }) } };
+  // the page draws again when n changes, and one going cold changes nothing in the file
+  return { n: a.n + items.filter(x => x.cold).length * 1e7, items, set: { name: settings.name, real: settings.real, agent: reaches({ ask: true, dir: a.dir, codex: a.codex }) } };
 }
 
 const take = (req, most) => new Promise((ok, no) => { const L = []; let n = 0; req.on('data', d => { n += d.length; if (n <= most) L.push(d); else L.length = 0; }).on('end', () => ok(n > most ? null : Buffer.concat(L))).on('error', no); });
@@ -56,7 +61,7 @@ async function answer(req, res) {
   if (req.method === 'GET' || req.method === 'HEAD') {
     if (p === '/api/items') return out(200, await show(u.searchParams.get('only')));
     if (p === '/api/hello') return out(200, { steer: VERSION, home: HOME });
-    const pic = /^\/pic\/([a-z0-9-]{2,60})(?:\.(clean|before))?\.webp$/.exec(p); if (pic) { const f = file(pic[1], pic[2]); return existsSync(f) ? send('image/webp', readFileSync(f)) : out(404, {}); }   // asked for with ?v=, so a new one is a new address
+    const pic = /^\/pic\/([a-z0-9-]{2,60})(?:\.(clean|before|g\d+))?\.webp$/.exec(p); if (pic) { const f = file(pic[1], pic[2]); return existsSync(f) ? send('image/webp', readFileSync(f)) : out(404, {}); }   // asked for with ?v=, so a new one is a new address
     const mine = p.startsWith('/shot/') && p.slice(6); if (mine) return shot(mine) ? send(TYPES[mine.split('.')[1]], bytes(mine)) : out(404, {});
     const f = PAGE[p]; if (!f) return out(404, {});
     res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; img-src 'self' blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-src ${settings.frames}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` });
@@ -75,7 +80,7 @@ async function answer(req, res) {
   if (p === '/api/ask') {
     if (!text && !shots.length) return out(400, {});
     const at = Date.now(), line = text.replace(/\s+/g, ' ') || 'A picture', full = withShots(text, shots), title = line.length > 60 ? line.slice(0, 58).replace(/\s\S*$/, '') + '…' : line;
-    change(all => { all.items.push({ id: 'ask-' + at.toString(36), ask: true, title, what: 'Being split into jobs.', said: [{ at, text: full }], todo: full, raw: text, rawShots: shots, state: 'making', at, dir: all.dir }); });
+    change(all => { all.items.push({ id: 'ask-' + at.toString(36), ask: true, title, what: 'Being split into jobs.', said: [{ at, text: full }], todo: full, raw: text, rawShots: shots, state: 'making', at, dir: all.dir, ...(!t3 && all.codex && { codex: all.codex }) }); });
     handOut(); return did(true);
   }
   if (p === '/api/answer') {

@@ -7,7 +7,7 @@
   let run = 0, home = null, src = null, hand, lamp, at = [innerWidth * .62, innerHeight * .7];
   const say = m => src?.postMessage({ steer: true, ...m }, home), nap = ms => new Promise(r => setTimeout(r, ms));
   const seen = e => { if (!e?.isConnected) return false; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && (e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true); };
-  const words = e => ((e.getAttribute('aria-label') || '') + ' ' + (e.innerText || e.textContent || '')).replace(/\s+/g, ' ').trim().toLowerCase();
+  const words = e => ((e.getAttribute('aria-label') || e.placeholder || '') + ' ' + (e.innerText || e.textContent || '')).replace(/\s+/g, ' ').trim().toLowerCase();
   function find(q) {
     const m = /^["“](.+)["”]$/.exec(q); let L;
     if (m) { const w = m[1].toLowerCase(); L = [...document.querySelectorAll('button,a,[role=button],[role=option],[role=menuitem],label,summary,input,textarea,h1,h2,h3,p,span,b,small')].filter(e => words(e).includes(w)).sort((a, b) => words(a).length - words(b).length); }
@@ -83,6 +83,8 @@
     if (Array.isArray(e.data.play)) play(e.data.play.filter(s => Array.isArray(s) && Object.hasOwn(DO, s[0]) && typeof s[1] === 'string').slice(0, 30), !!e.data.hold);
   });
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, e => { if (e.isTrusted && hand) { stop(); say({ theirs: true }); } }, { capture: true, passive: true });
+  /* something's showing, which can be well before the last of it has loaded */
+  try { new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) parent.postMessage({ steer: true, paint: true }, '*'); }).observe({ type: 'paint', buffered: true }); } catch {}
   /* ready once the page has loaded and stopped building itself */
   let last0 = performance.now(), told = false; const seeing = new MutationObserver(() => { last0 = performance.now(); }); seeing.observe(document.documentElement, { childList: true, subtree: true });
   const began = performance.now(), t = setInterval(() => { const now = performance.now(); if (told || document.readyState !== 'complete' || now - last0 < 350 && now - began < 6000) return; told = true; clearInterval(t); seeing.disconnect(); parent.postMessage({ steer: true, ready: true }, '*'); }, 100);

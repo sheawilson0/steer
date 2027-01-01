@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SKILL = join(dirname(dirname(fileURLToPath(import.meta.url))), 'skills/steer'), plain = process.env.PRETEND === 'plain';
+export const SKILL = join(dirname(dirname(fileURLToPath(import.meta.url))), 'skills/steer'), codex = process.env.PRETEND === 'codex', plain = codex || process.env.PRETEND === 'plain';
 export const dir = mkdtempSync(join(tmpdir(), 'steer-test-')), repo = join(dir, 'project'), port = 20000 + process.pid % 3000 * 10, U = `http://127.0.0.1:${port}`;
 const log = join(dir, 'told'), t3 = join(dir, 't3');
 mkdirSync(repo); mkdirSync(join(dir, 'data')); execFileSync('git', ['init', '-q', repo]);
@@ -20,12 +20,18 @@ case $2 in
  send) echo "TO $3" >> ${log}; cat >> ${log}; echo >> ${log};;
 esac
 `); chmodSync(t3, 0o755);
+// Codex, with an open conversation called `chat`. Each message put into it is written down
+const cx = join(dir, 'codex'); writeFileSync(cx, `#!/bin/sh
+[ "$2" = --help ] && exit 0
+[ -f ${dir}/fail ] && { echo nope >&2; exit 1; }
+echo "CODEX $3" >> ${log}; echo "$5" >> ${log}
+`); chmodSync(cx, 0o755);
 writeFileSync(join(dir, 'camera.mjs'), `import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 export default id => { appendFileSync('${dir}/shots', id + '\\n'); if (id === 'dark-thing') throw new Error('dark'); mkdirSync('${dir}/data/pics', { recursive: true }); writeFileSync('${dir}/data/pics/' + id + '.webp', 'picture of ' + id); };`);
 // with parts, and a folder for each job, unless a file asks for it as it comes
 if (!plain) writeFileSync(join(dir, 'data/settings.mjs'), `export default { parts: () => ['list', 'reading', 'icons'], t3: { worktree: true, start: x => x.ask ? [] : ['--worktree', 'main'] } };`);
 
-export const env = { ...process.env, STEER_HOME: join(dir, 'data'), STEER_PORT: String(port), STEER_T3: plain ? 'none' : t3, STEER_UNDO: '400', STEER_PICTURE: join(dir, 'camera.mjs'), STEER_LOOK: '150', STEER_QUIET: '300', STEER_BROWSE: '0', T3CODE_THREAD_ID: plain ? '' : 'maker' };
+export const env = { ...process.env, STEER_HOME: join(dir, 'data'), STEER_PORT: String(port), STEER_T3: plain ? 'none' : t3, STEER_UNDO: '400', STEER_PICTURE: process.env.PRETEND_CAMERA === 'no' ? '' : join(dir, 'camera.mjs'), STEER_LOOK: '150', STEER_QUIET: '300', STEER_BROWSE: '0', STEER_COLD: '700', T3CODE_THREAD_ID: plain ? '' : 'maker', CODEX_THREAD_ID: codex ? 'chat' : '', STEER_CODEX: cx, CLAUDECODE: '' };
 const STEER = join(SKILL, 'steer.mjs'), how = { env, cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] };
 export const run = (...a) => execFileSync(process.execPath, [STEER, ...a], how);
 export const later = (...a) => new Promise(ok => execFile(process.execPath, [STEER, ...a], { env, cwd: repo, encoding: 'utf8' }, (e, out, err) => ok(out + err)));

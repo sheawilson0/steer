@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cli, dir, items, port, post, told, tries, U, wait } from './pretend.mjs';
 
@@ -55,4 +55,8 @@ test('only the page can answer, and only with what was offered', async () => {
   for (const h of [{ Origin: 'https://evil.example' }, { Origin: 'http://localhost:3000' }, { 'X-Steer': '' }]) assert.equal((await post('ask', { text: 'x' }, h)).status, 403);
   assert.equal((await post('answer', { id: 'b-thing', choice: 'rm -rf' })).status, 409); assert.equal((await post('answer', { id: 'nope', text: 'x' })).status, 409);
   assert.equal((await fetch(U + '/../store.mjs')).status, 404);
+});
+test('each go is counted once, however often it is put up before they answer, and the oldest are let go of by name', async () => {
+  const go = async n => { for (let i = 0; i < n; i++) { await post('answer', { id: 'go-thing', text: 'again' }); await wait(450); cli('making', 'go-thing'); cli('ready', 'go-thing', '--asked', 'Again=yes'); } }, kept = () => JSON.parse(readFileSync(join(dir, 'data/items.json'))).items.find(x => x.id === 'go-thing');
+  cli('ready', 'go-thing', '--title', 'G', '--what', 'x'); cli('ready', 'go-thing', '--what', 'y'); assert.equal(kept().goes.length, 1); await go(2); assert.equal(kept().goes.length, 3); await go(5); assert.deepEqual([kept().goes.length, kept().gone], [6, 2]);
 });

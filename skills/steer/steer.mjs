@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { asLink, wrong } from './lib/live.mjs';
 import { HOME, ROOT, settings, VERSION } from './lib/settings.mjs';
 import { asks, change, find, handed, kin, read } from './lib/store.mjs';
-import { beside, root, state, t3, thread, waitFor, words } from './lib/work.mjs';
+import { beside, codex, root, state, t3, thread, waitFor, words } from './lib/work.mjs';
 
 const HELP = `${settings.name}: one page in the browser where somebody looks at finished work, a card at a time, and answers it. It's at ${settings.address} and opens by itself.
 
@@ -15,7 +15,7 @@ const HELP = `${settings.name}: one page in the browser where somebody looks at 
          [--show "press .new | type Owen | key Enter | look .to-row"]   the page does this for them on the real thing, then lights up what changed. Give one whenever there's something to see
          [--choices "Use the first|Use the second"]   when there's a decision. The first is your pick. Without it there's one button, Happy. Add =ok to one that needs nothing doing ("Feels right=ok"), or =later to one that parks it ("Not yet=later")
          [--guess "Lovely, keep it=ok|Make the gap smaller"]   what they're likely to say, likeliest first, the way they'd say it. It waits in grey and Tab puts it in
-         [--before <link>]         the version before, for Before and after. Left out, it's the picture \`making\` took
+         [--before <link>]         how it was, for Before and after. Left out, it's the picture \`making\` took. Each go after that is kept beside it by itself
          [--phone <link>] [--show-phone "…"]   a phone version, and its steps if they differ. Shown when they're on a phone
          [--real <link>]           a second link, on a button that opens its own tab
          [--pic ".the-thing"]      what the small picture in the list is of, when there's no --show
@@ -24,7 +24,7 @@ const HELP = `${settings.name}: one page in the browser where somebody looks at 
          --url none takes the link off, for something that's only words
   making <id> --title "…" [--url <link>] [--show "…"]   you're starting on it. With a link, it takes a picture of how things look now, after the steps, so do it before you change anything
   try    <id>                     plays it the way they'll see it and saves pictures for you to look at
-  wait   [<id>] [--minutes 9]     waits for their answer and prints it
+  wait   [<id>] [--minutes 9]     waits for their answer and prints it. Two hours is the most
   start  <id> --title "…" --brief "…"   gives it to an agent of its own. On a card that's being made, it's passed on to whoever's making it
   join   <id> <other>             the other is about the same thing, so its history moves into <id>. Its name still works
   later  <id> --title "…" [--what "…"]   it's for another day
@@ -53,13 +53,14 @@ const ticks = s => list(s).map(l => {
   if (m[2] === 'no' && !m[3]) stop(`Say why not, in a few words: "${m[1]}=no, because…"`); if (m[1].length > 60) stop(`"${m[1]}" is long for a tick. Say it in a few words.`);
   return { t: m[1], ok: m[2] === 'yes', ...(m[3] && { why: m[3] }) };
 });
-const me = process.env.T3CODE_THREAD_ID, dir = o.dir ? resolve(o.dir) : root();
+const me = process.env.T3CODE_THREAD_ID, dir = o.dir ? resolve(o.dir) : root(), mine = ['ready', 'making', 'start', 'open'].includes(cmd) ? codex() : null;
 
 // ---- the page itself ----
-const nap = ms => new Promise(r => setTimeout(r, ms));
+const GOES = 6, nap = ms => new Promise(r => setTimeout(r, ms));
 const hello = () => fetch(`http://127.0.0.1:${settings.port}/api/hello`, { signal: AbortSignal.timeout(2000) }).then(r => r.json()).catch(e => e.cause?.code === 'ECONNREFUSED' ? null : { other: true });
 const browse = () => { if (process.env.STEER_BROWSE === '0') return; const [c, ...a] = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''] }[process.platform] || ['xdg-open']; spawn(c, [...a, settings.address], { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); };
-const here = () => { if (read().dir !== dir) change(all => { all.dir = dir; }); };   // where something asked for on the page goes, until a card says otherwise
+const where = all => { all.dir = dir; if (mine) all.codex = mine; else delete all.codex; };
+const here = () => { if (read().dir !== dir || mine) change(where); };   // where something asked for on the page goes, until a card says otherwise
 async function up() {
   if (settings.managed) return; const h = await hello();
   if (h && h.home !== HOME) stop(`Something else is using port ${settings.port}. Put another in ${join(HOME, 'settings.mjs')}: export default { port: 7900 }`);
@@ -76,7 +77,10 @@ async function name(x) {
   console.log(`Rename ${x.thread === me ? 'this thread' : `thread "${x.thread}"`} to "${x.title}" (t3_thread_update, action rename), so it's found in T3 Code by the name on the page.`);
 }
 // how the answer gets back to whoever's asking
-const next = x => t3 && x.thread ? 'The answer comes back to this thread by itself, so finish here without waiting for it.' : `Now run \`${settings.command} wait ${x.id}\` and keep running it until there's an answer. Nothing else can wake you, so if you finish now they'll be answering nobody.`;
+const claude = process.env.CLAUDECODE && process.env.CLAUDE_CODE_ENTRYPOINT !== 'sdk-cli';
+const next = x => t3 && x.thread || x.codex ? `The answer comes back to this ${x.codex ? 'conversation' : 'thread'} by itself, so finish here without waiting for it.`
+  : claude ? `Now run \`${settings.command} wait ${x.id} --minutes 115\` in the background (run_in_background, with a timeout of 7200000), then finish your turn. It ends when they answer, and that wakes you. Without it they'd be answering nobody.`
+  : `Now run \`${settings.command} wait ${x.id}\` and keep running it until there's an answer. Nothing else can wake you, so if you finish now they'll be answering nobody. If a command you leave in the background wakes you when it ends, run it there with \`--minutes 115\` and finish your turn instead.`;
 
 const known = find(read(), id);
 if (known && known.id !== id && cmd !== 'drop') { console.log(`"${id}" was joined to "${known.id}", so that's the one this is about.`); id = known.id; }
@@ -93,7 +97,7 @@ const DO = {
     const wrong = await (await import('./lib/camera.mjs')).tryIt(id); await name(find(read(), id)); process.exit(wrong);
   },
   async wait() {
-    here(); await up(); if (id && !known) bad(`There's no "${id}".`); const said = await waitFor(id, dir, Math.min(60, +o.minutes || 9));
+    here(); await up(); if (id && !known) bad(`There's no "${id}".`); const said = await waitFor(id, dir, Math.min(120, +o.minutes || 9));
     console.log(said || 'No answer yet. Run this again to keep waiting.');
     process.exit(0);
   },
@@ -130,9 +134,9 @@ async function card() {
   if (cmd === 'ready' && known?.todo) stop(`There's more been said about this, and it's waiting for an agent:\n\n${known.todo}\n\nIf it's yours, run "making ${id}", do it, then put it up.`);
   if (cmd === 'ready' && !asked) { const A = asks(known); if (A.length) stop(`Something was asked for, and they'll want to see what came of each part. Here's what was said:\n\n${A.join('\n\n').slice(0, 6000)}\n\nRun this again with --asked: each thing in a few words, with =yes, or =no and why. For example --asked "Words stay still=yes|Tab opens the box=no, it would hide the suggestion"`); }
   if (cmd === 'ready') for (const u of new Set([o.url || known?.url, o.phone || known?.phone].filter(u => u && u !== 'none'))) { const w = await wrong(u); if (w?.stop) stop(w.say); if (w) console.log(w.say + '\n'); }
-  const now = Date.now(), show = o.show && steps(o.show), phone = o['show-phone'] && steps(o['show-phone']), was = cmd === 'making' ? await settings.was?.({ dir }) : '';
+  const now = Date.now(), show = o.show && steps(o.show), phone = o['show-phone'] && steps(o['show-phone']), was = ['making', 'ready'].includes(cmd) ? await settings.was?.({ dir }) : '';
   change(all => {
-    let x = find(all, id); all.dir = dir;
+    let x = find(all, id); where(all);
     if (cmd === 'drop') { all.items = all.items.filter(y => y !== x); return; }
     if (!x) { if (!o.title || cmd === 'done') bad(cmd === 'done' ? `There's no "${id}".` : 'It needs a --title.'); all.items.push(x = { id, said: [] }); }
     if (cmd === 'ready' && !(o.what || x.what)) bad('Say what they\'ll notice, with --what.');
@@ -145,11 +149,15 @@ async function card() {
     if (o.part) { if (o.part === 'none') x.noPart = true; else delete x.noPart; }
     if (show) x.show = show; if (phone) x.showPhone = phone;
     if (cmd === 'start') { x.said.push({ at: now, text: o.brief }); if (more) x.more = x.more || !x.todo; else x.saying = ''; x.todo = more && x.todo ? `${x.todo}\n\n${o.brief}` : o.brief; x.raw = x.todo; delete x.rawShots; if (o.thread) x.thread = o.thread; }
-    else { if (x.todo) handed(x); if (asked) x.points = asked; x.thread = o.thread || x.thread || me; for (const k of ['more', 'todo', 'quiet', 'asked']) delete x[k]; if (!x.thread) delete x.thread; }
-    if (was && before !== 'making') x.was = was;
+    else { if (x.todo) handed(x); if (asked) x.points = asked; x.thread = o.thread || x.thread || me; for (const k of ['more', 'todo', 'quiet', 'asked', 'gave', 'codex']) delete x[k]; if (!x.thread) delete x.thread; }
+    if (mine && !x.thread) x.codex = mine;
+    if (cmd === 'making' && was && before !== 'making' && !x.goes?.length) x.was = was;
     if (cmd === 'ready') {
       const C = marked(list(o.choices || 'Happy=ok')); x.choices = C.map(m => m[1]); x.ends = ends(C);
       if (o.guess) { const G = marked(list(o.guess)); x.guess = G.map(m => m[1]); x.guessEnds = ends(G); } else if (before !== 'ready') { delete x.guess; delete x.guessEnds; }
+      // every go is kept, so they can flick between them. Putting it up twice before they've answered is still the same go
+      const G = before === 'ready' ? (x.goes || []).slice(0, -1) : x.goes || [], over = Math.max(0, G.length - GOES + 1); if (over) x.gone = (x.gone || 0) + over;
+      x.goes = [...G.slice(over), { at: now, ...(was && { was }) }];
       x.again = before === 'ready' ? !!x.again : before === 'making' && x.said.some(s => s.who === 'shown'); delete x.pending; delete x.error; if (o.what || before !== 'ready') x.said.push({ at: now, who: 'shown', text: x.what });
     }
     if (o.note) x.said.push({ at: now, who: 'note', text: o.note });
@@ -164,8 +172,8 @@ async function card() {
 }
 // a picture of how it is now, for Before and after. Nobody's asked to wait for one that can't be taken
 async function begin(x) {
-  const say = beside(x).trim(); if (say) console.log(say + '\n'); if (!x.url || settings.before || x.before || process.env.STEER_PICTURE) return console.log('It says you\'re on it.');
-  const { browser } = await import('./lib/chrome.mjs'), { asItWas } = await import('./lib/camera.mjs'), w = await wrong(x.url);
+  const say = beside(x).trim(); if (say) console.log(say + '\n'); const u = x.url || x.phone; if (!u || settings.before?.(x, u) || x.before || x.goes?.length || process.env.STEER_PICTURE) return console.log('It says you\'re on it.');
+  const { browser } = await import('./lib/chrome.mjs'), { asItWas } = await import('./lib/camera.mjs'), w = await wrong(u);
   if (!browser() || w) return console.log(`It says you're on it, without a picture of how it was.${w ? ' ' + w.say : ''}`);
   try { const p = await asItWas(id); change(all => { const y = find(all, id); if (y) y.beforeAt = Date.now(); }); console.log(`It says you're on it, and this is how it was: ${p}`); } catch (e) { console.log(`It says you're on it. The picture of how it was didn't work: ${e.message}`); }
 }

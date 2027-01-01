@@ -4,9 +4,9 @@ One page in the browser where somebody looks at what their agents have finished,
 
 - **It's a skill, not an app.** Everything is in `skills/steer/`, which is what gets installed. Nothing to build, nothing to download, no packages: Node and a browser. Keep it that way.
 - **Nothing in it belongs to one person or project.** What differs is in `lib/settings.mjs`, and anyone's own goes in `~/.steer/settings.mjs`.
-- **T3 Code only carries the answer back.** With it, an answer wakes the thread that made the thing. Without it, the agent runs `wait`. Everything else is the same.
+- **How the answer gets back is the only thing that differs between agents** (`lib/work.mjs`). T3 Code wakes the thread that made the thing. Codex takes a message into an open conversation (`codex queue`); one that hasn't started on it after a minute shows Open Codex, because the command can't say whether anybody was there. Claude Code runs `wait` in the background, which wakes it when it ends. Anything else runs `wait` in front.
 - **Any app replays without being changed.** `lib/live.mjs` shows it through a port of its own and adds `public/player.js` on the way past. Only apps and files on this computer; other sites are shown as they are.
-- **Before is a picture**, taken by `making` after the same steps. A link given as `--before` is used instead.
+- **Before is a picture**, taken by `making` after the same steps, the first time only. A link given as `--before` is used instead. Each go gets one too once it's put up (`goes` on the card, `<id>.g<when>.webp`), and the last six are kept.
 - **Writing is for somebody who isn't technical.** The page, the card and the help say "they", never "the user".
 - **Shortcuts** show only when a button's pointed at, in the place its icon was, so nothing moves: R, B, N, and 1 to 4 for the answers. Arrows move through the list, Esc leaves the box.
 - **The list** sits straight on the page, so the work is the one thing that stands out. `?empty` and `?new` show the page with nothing waiting and on a first day.
