@@ -6,6 +6,7 @@ import { file, pictures, tidy } from './camera.mjs';
 import { live } from './live.mjs';
 import { HOME, ROOT, settings, VERSION } from './settings.mjs';
 import { BIGGEST, bytes, keep, MOST, shot, tidyShots, TYPES, withShots } from './shots.mjs';
+import { at, spotsOf, withSpots } from './spots.mjs';
 import { change, find, read } from './store.mjs';
 import { handOut, lookIn, reaches, t3 } from './work.mjs';
 
@@ -13,16 +14,16 @@ const ORIGINS = [settings.address, ...settings.origins, `http://127.0.0.1:${sett
 const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/dm.woff2': ['dm.woff2', 'font/woff2'], '/icon.svg': ['icon.svg', 'image/svg+xml'] };
 
 // An answer waits a few seconds so it can be taken back, then an agent gets it (work.mjs). One that needs nothing doing, like Happy, wakes nobody
-const said = p => withShots([p.choice && `They pressed "${p.choice}".`, p.text && `They wrote:\n${p.text}`].filter(Boolean).join('\n\n'), p.shots);
-const endOf = (x, p) => p.shots?.length ? undefined : p.text ? !p.choice && x.guessEnds?.[p.text] : x.ends?.[p.choice];
+const said = p => withShots(withSpots([p.choice && `They pressed "${p.choice}".`, p.text && `They wrote:\n${p.text}`].filter(Boolean).join('\n\n'), p.spots), p.shots);
+const endOf = (x, p) => p.shots?.length || p.spots?.length ? undefined : p.text ? !p.choice && x.guessEnds?.[p.text] : x.ends?.[p.choice];
 function send(id) {
   timers.delete(id);
   change(all => {
     const x = find(all, id), p = x?.pending; if (!p) return; const end = endOf(x, p);
-    x.said.push({ at: p.at, text: withShots([p.choice, p.text].filter(Boolean).join('. '), p.shots), ...(end && { end: true }) });
+    x.said.push({ at: p.at, text: withShots(at([p.choice, p.text].filter(Boolean).join('. '), p.spots), p.shots), ...(end && { end: true }) });
     delete x.pending; delete x.error; x.at = Date.now();
     if (end) { x.state = end; return; }
-    x.state = 'making'; x.todo = x.ask ? withShots(p.text || p.choice, p.shots) : said(p); x.raw = p.text; x.rawShots = p.shots; x.saying = [p.choice, p.text].filter(Boolean).join('. ');
+    x.state = 'making'; x.todo = x.ask ? withShots(p.text || p.choice, p.shots) : said(p); x.raw = p.text; x.rawShots = p.shots; x.rawSpots = p.spots; x.saying = at([p.choice, p.text].filter(Boolean).join('. '), p.spots);
   });
   handOut();
 }
@@ -30,7 +31,7 @@ const later = (id, ms = settings.undo) => { clearTimeout(timers.get(id)); timers
 
 // What the page is told about a card. Who's on it, and what was said to them, stays here
 const COLD = +(process.env.STEER_COLD || 60000);   // how long Codex can have an answer without starting on it, before they're told to open it
-const KEYS = ['id', 'title', 'what', 'url', 'phone', 'real', 'state', 'choices', 'ends', 'again', 'at', 'error', 'draft', 'shots', 'guess', 'show', 'showPhone', 'pending', 'ask', 'pic', 'points', 'words', 'also'];
+const KEYS = ['id', 'title', 'what', 'url', 'phone', 'real', 'state', 'choices', 'ends', 'again', 'at', 'error', 'draft', 'shots', 'spots', 'guess', 'show', 'showPhone', 'pending', 'ask', 'pic', 'points', 'words', 'also'];
 const nth = i => `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth'][i] || i + 1 + 'th'} go`;
 async function show(only) {
   const a = read(), L = only ? a.items.filter(x => x.id === only) : a.items, many = new Set(a.items.map(x => x.dir).filter(Boolean)).size > 1;
@@ -73,7 +74,7 @@ async function answer(req, res) {
   if (p === '/api/bye' && !settings.managed) { out(200, {}); return setTimeout(() => process.exit(0), 50); }   // a newer one is about to take over
   if (p === '/api/shot') { const b = await take(req, BIGGEST); if (!b) return out(413, {}); const name = keep(b); return out(name ? 200 : 415, name ? { name } : {}); }
   let b = null; try { b = JSON.parse(await take(req, MAX)); } catch {}
-  const text = typeof b?.text === 'string' ? b.text.trim().slice(0, 6000) : '', shots = Array.isArray(b?.shots) ? b.shots.slice(0, MOST) : [];
+  const text = typeof b?.text === 'string' ? b.text.trim().slice(0, 6000) : '', shots = Array.isArray(b?.shots) ? b.shots.slice(0, MOST) : [], spots = spotsOf(b?.spots);
   if (!shots.every(shot)) return out(409, {});   // words never go on without a picture they talk about
   const did = async ok => out(ok ? 200 : 409, await show());
 
@@ -87,13 +88,13 @@ async function answer(req, res) {
     const ok = change(all => {
       const x = find(all, b?.id); if (!x || x.state !== 'ready') return false;
       const choice = x.choices.includes(b.choice) ? b.choice : ''; if (!choice && !text && !shots.length) return false;
-      x.pending = { choice, text, ...(shots.length && { shots }), at: Date.now() }; x.state = 'sent'; for (const k of ['error', 'draft', 'shots']) delete x[k]; return true;
+      x.pending = { choice, text, ...(shots.length && { shots }), ...(spots.length && { spots }), at: Date.now() }; x.state = 'sent'; for (const k of ['error', 'draft', 'shots', 'spots']) delete x[k]; return true;
     });
     if (ok) later(b.id); return did(ok);
   }
   if (p === '/api/undo') return did(change(all => {
     const x = find(all, b?.id); if (!x?.pending || !timers.has(b.id)) return false; clearTimeout(timers.get(b.id)); timers.delete(b.id);
-    x.draft = x.pending.text; if (x.pending.shots) x.shots = x.pending.shots; delete x.pending; x.state = 'ready'; return true;
+    x.draft = x.pending.text; for (const k of ['shots', 'spots']) if (x.pending[k]) x[k] = x.pending[k]; delete x.pending; x.state = 'ready'; return true;
   }));
   if (p === '/api/back') return did(change(all => {   // something finished with, or parked, that there's more to say about
     const x = find(all, b?.id); if (!x || !['done', 'later'].includes(x.state)) return false; x.state = 'ready'; x.choices = ['Happy']; x.ends = { Happy: 'done' }; x.at = Date.now(); return true;

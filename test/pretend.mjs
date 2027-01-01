@@ -39,8 +39,11 @@ export const later = (...a) => new Promise(ok => execFile(process.execPath, [STE
 export const cli = (...a) => run(...a, ...(!plain && ['ready', 'start', 'making'].includes(a[0]) && !a.includes('--part') ? ['--part', 'none'] : []));
 export const tries = (...a) => { try { run(...a); return ''; } catch (e) { return String(e.stderr); } };
 export const wait = ms => new Promise(r => setTimeout(r, ms));
-export const post = (p, b, h = {}) => fetch(U + '/api/' + p, { method: 'POST', headers: { Origin: U, 'X-Steer': '1', ...h }, body: JSON.stringify(b) });
-export const items = async () => (await (await fetch(U + '/api/items')).json()).items, one = async id => (await items()).find(x => x.id === id);
+/* A busy computer takes longer, so wait for the thing itself and not for a time */
+export const soon = async f => { for (const end = Date.now() + 10000; Date.now() < end && !await f(); ) await new Promise(r => setTimeout(r, 60)); };
+const ONCE = { Connection: 'close' };   // a command run in between can hold everything up for longer than a connection's kept open
+export const post = (p, b, h = {}) => fetch(U + '/api/' + p, { method: 'POST', headers: { Origin: U, 'X-Steer': '1', ...ONCE, ...h }, body: JSON.stringify(b) });
+export const items = async () => (await (await fetch(U + '/api/items', { headers: ONCE })).json()).items, one = async id => (await items()).find(x => x.id === id);
 export const told = () => existsSync(log) ? readFileSync(log, 'utf8') : '';
 
 let s;

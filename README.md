@@ -2,12 +2,13 @@
 
 Your agents do the work. You look at it on one page, a card at a time, and say what you think.
 
-![A change shown before and after, with the answer box underneath](docs/steer.png)
+![A change plays by itself, somebody presses a button to say that's the bit they mean, asks for it in the colour of the sea, and it comes back changed](docs/steer.webp)
 
 Agents report back in chat, so you end up reading about work instead of looking at it. Steer is a skill that teaches them to put the real thing in front of you instead:
 
 - **It plays the change for you.** A pointer does the steps on your actual app, then lights up what's different. Press Replay to see it again, or take over and use it yourself.
-- **Before and after**, side by side, close up on the part that changed. Every go is kept, so you can flick back through them in the same spot.
+- **Before and after**, side by side, close up on the part that changed. If it's been round a few times, the arrow beside Before has the older ones.
+- **Point at the exact bit.** Press the pointer, then press the thing you mean, and say what you think of it. Your agent's told which part of the app that is, so "make this rounder" is enough.
 - **You answer underneath.** Press Happy, pick one, or type, talk or paste a picture. The agent does it and the card comes back saying which of the things you asked for it did.
 - **Ask for something new** and it turns up as a card when it's ready.
 
@@ -48,11 +49,21 @@ Any that can run a command. Once its card is up the agent finishes, and your ans
 
 ## What it can show
 
-Anything running on your computer (`localhost`) and any file: a page, a picture, a film, a PDF. Your app doesn't need to change. Other websites open if they allow it, without Replay.
+Anything running on your computer (`localhost`) and any file: a page, a picture, a film, a PDF. Your app doesn't need to change. Other websites open if they allow it, without Replay or pointing.
 
 ## Keys
 
-R replays, B is before and after (left and right go back through the goes), 1 to 4 press an answer, N asks for something new, and the arrows move through the list. Each one shows when you point at its button.
+R replays, B is before and after, P points, 1 to 4 press an answer, N asks for something new, and the arrows move through the list. Each one shows when you point at its button.
+
+## Try it first
+
+The demo is the real page with a made-up travel site on it and nobody behind it. Download this repo, then:
+
+```sh
+node demo/build.mjs --serve 7900
+```
+
+and open http://localhost:7900.
 
 ## Make it yours
 
@@ -64,4 +75,4 @@ export default { port: 7900 };
 
 ## Licence
 
-[MIT](LICENSE): use it, change it and share it, for free, as long as the licence stays with it. The typeface is DM Sans, under the [Open Font License](skills/steer/public/OFL-DMSans.txt).
+[MIT](LICENSE): use it, change it and share it, for free, as long as the licence stays with it. The typeface is DM Sans, under the [Open Font License](skills/steer/public/OFL-DMSans.txt). The demo's photos and type are in [its credits](demo/CREDITS.md).

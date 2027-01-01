@@ -70,7 +70,7 @@ async function give(x) {
 function taken(y) { if (!y.more) handed(y); for (const k of ['more', 'todo', 'asked', 'quiet', 'error']) delete y[k]; y.at = Date.now(); }
 const failed = (id, why) => change(all => {
   const y = find(all, id); if (!y) return; y.state = 'ready'; y.error = why;
-  if (y.todo) { y.draft = y.raw || ''; if (y.rawShots?.length) y.shots = y.rawShots; y.said.pop(); delete y.saying; delete y.more; }
+  if (y.todo) { y.draft = y.raw || ''; if (y.rawShots?.length) y.shots = y.rawShots; if (y.rawSpots?.length) y.spots = y.rawSpots; y.said.pop(); delete y.saying; delete y.more; }
   if (!y.choices || y.ask) y.choices = []; delete y.todo; y.at = Date.now();
 });
 

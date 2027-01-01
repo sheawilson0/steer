@@ -41,7 +41,7 @@ export async function chrome({ width = 1440, height = 900, phone = false, dark =
     if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
     return {
-      close, errors, nap, run, width, height,
+      close, errors, nap, run, send, width, height,
       go: url => send('Page.navigate', { url }),
       everywhere: code => Promise.all([...frames.keys()].map(id => run(code, id).catch(() => {}))),   // in the page and everything it's showing
       async until(code, ms = 30000) { for (const end = Date.now() + ms; Date.now() < end; await nap(100)) { const v = await run(code).catch(() => null); if (v) return v; } throw new Error('It took too long.'); },

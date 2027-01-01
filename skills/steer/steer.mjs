@@ -148,7 +148,7 @@ async function card() {
     if (o.pic) x.picOf = o.pic; if (o.url === 'none') { delete x.show; delete x.picOf; } if (o.phone === 'none') delete x.showPhone;
     if (o.part) { if (o.part === 'none') x.noPart = true; else delete x.noPart; }
     if (show) x.show = show; if (phone) x.showPhone = phone;
-    if (cmd === 'start') { x.said.push({ at: now, text: o.brief }); if (more) x.more = x.more || !x.todo; else x.saying = ''; x.todo = more && x.todo ? `${x.todo}\n\n${o.brief}` : o.brief; x.raw = x.todo; delete x.rawShots; if (o.thread) x.thread = o.thread; }
+    if (cmd === 'start') { x.said.push({ at: now, text: o.brief }); if (more) x.more = x.more || !x.todo; else x.saying = ''; x.todo = more && x.todo ? `${x.todo}\n\n${o.brief}` : o.brief; x.raw = x.todo; delete x.rawShots; delete x.rawSpots; if (o.thread) x.thread = o.thread; }
     else { if (x.todo) handed(x); if (asked) x.points = asked; x.thread = o.thread || x.thread || me; for (const k of ['more', 'todo', 'quiet', 'asked', 'gave', 'codex']) delete x[k]; if (!x.thread) delete x.thread; }
     if (mine && !x.thread) x.codex = mine;
     if (cmd === 'making' && was && before !== 'making' && !x.goes?.length) x.was = was;

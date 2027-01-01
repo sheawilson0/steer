@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cli, dir, items, port, post, told, U, wait } from './pretend.mjs';
+import { cli, dir, items, port, post, soon, told, U, wait } from './pretend.mjs';
 
 test('what needs looking at gets a picture by itself, a new one when it changes, and none when it is only words', async () => {
   const mine = async id => (await items()).find(x => x.id === id), shots = id => (existsSync(join(dir, 'shots')) ? readFileSync(join(dir, 'shots'), 'utf8') : '').split('\n').filter(x => x === id).length, U0 = 'http://localhost:' + port + '/icon.svg', until = async f => { for (let i = 0; i < 160 && !await f(); i++) await wait(100); };
@@ -23,9 +23,9 @@ test('a pasted picture goes to the agent with their words, comes back with undo,
   for (const p of ['/shot/nope.png', '/shot/..%2f..%2fitems.json']) assert.equal((await fetch(U + p)).status, 404);
   writeFileSync(join(dir, 'pal'), '10 running'); cli('ready', 's-thing', '--title', 'S', '--what', 'x', '--thread', 'pal'); assert.equal((await post('answer', { id: 's-thing', text: 'x', shots: ['0123456789abcdef.png'] })).status, 409, 'one that isn\'t there');
   await post('answer', { id: 's-thing', choice: 'Happy', shots: [name] }); assert.equal((await mine()).to, 'making', 'a picture always reaches somebody'); await post('undo', { id: 's-thing' }); assert.deepEqual((await mine()).shots, [name]);
-  await post('answer', { id: 's-thing', text: 'like this', shots: [name] }); await wait(900); assert.ok(told().split('TO pal').at(-1).includes(path)); assert.match(told(), /like this\n\nAttached: a picture\. Open it/); assert.equal((await mine()).shots, undefined);
-  cli('ready', 's-thing', '--asked', 'Like the picture=yes'); writeFileSync(join(dir, 'fail'), ''); await post('answer', { id: 's-thing', shots: [name] }); await wait(900); assert.deepEqual((await mine()).shots, [name]); execFileSync('rm', [join(dir, 'fail')]);
-  assert.equal((await post('ask', { shots: [name] })).status, 200); await wait(600); assert.ok(told().split('START').at(-1).includes(path));
+  await post('answer', { id: 's-thing', text: 'like this', shots: [name] }); await soon(() => told().split('TO pal').at(-1).includes(path)); assert.ok(told().split('TO pal').at(-1).includes(path)); assert.match(told(), /like this\n\nAttached: a picture\. Open it/); assert.equal((await mine()).shots, undefined);
+  cli('ready', 's-thing', '--asked', 'Like the picture=yes'); writeFileSync(join(dir, 'fail'), ''); await post('answer', { id: 's-thing', shots: [name] }); await soon(async () => (await mine()).shots); assert.deepEqual((await mine()).shots, [name]); execFileSync('rm', [join(dir, 'fail')]);
+  assert.equal((await post('ask', { shots: [name] })).status, 200); await soon(() => told().split('START').at(-1).includes(path)); assert.ok(told().split('START').at(-1).includes(path));
 });
 test('a link can be taken off', async () => {
   cli('ready', 'g-thing', '--title', 'G', '--what', 'x', '--show', 'look .a'); const f = join(dir, 'data/items.json'), all = JSON.parse(readFileSync(f)); Object.assign(all.items.find(x => x.id === 'g-thing'), { url: 'http://localhost:9/', phone: 'http://localhost:9/' }); all.n++; writeFileSync(f, JSON.stringify(all));

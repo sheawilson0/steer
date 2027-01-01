@@ -1,4 +1,4 @@
-/* Plays a change on the real thing. A pointer does the steps, then the part that changed is lit.
+/* Plays a change on the real thing. A pointer does the steps, then the part that changed is lit. It's also how they point at something: they press it, and the page is told how to find it.
    Steer adds this to whatever it shows. Only Steer's own page may ask it to play, it does nothing outside that page, and the first thing anybody does themselves stops it. The steps are listed in steer.mjs. */
 (() => {
   if (window === top || window.steerPlayer) return; window.steerPlayer = true;
@@ -76,10 +76,61 @@
     for (let i = 0; i < steps.length && me === run; i++) { const [v, a] = steps[i]; let good = false; try { good = await DO[v]?.(a, me, i === steps.length - 1); } catch (e) { console.error(e); } if (!good && me === run) { lost.push(`${v} ${a}`); if (v === 'press') break; } }
     if (me !== run) return; if (!hold) stop(); else hand?.animate([{ opacity: 0 }], { duration: 250, fill: 'forwards' }); say({ done: true, lost });
   }
+
+  /* Pointing. What's under the pointer gets a ring, a press picks it, and the app never hears about either. The page keeps the list and says which ones to number */
+  const BLUE = '#2f78ee', SMALL = 'button,a,input,textarea,select,label,summary,[role=button],[role=option],[role=menuitem],[role=tab],[role=switch]', MEDIA = /^(img|video|canvas|picture|svg)$/;
+  let picking = false, ring = null, aim = null, down = null, deaf = 0, marks = [], beat = 0;
+  const tidy = (t, n) => { t = (t || '').replace(/[\s`]+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : t; };
+  function look0() { if (document.getElementById('steer-point')) return; const c = document.createElement('style'); c.id = 'steer-point'; c.textContent = `html.steer-pick,html.steer-pick *{cursor:crosshair!important}.steer-ring{all:initial;position:fixed;inset:auto;left:0;top:0;margin:0;pointer-events:none;z-index:2147483647;overflow:visible;background:${BLUE}1a;box-shadow:0 0 0 2px ${BLUE},0 0 0 3px #fffc}.steer-ring.near{transition:transform .14s cubic-bezier(.2,.8,0,1),width .14s cubic-bezier(.2,.8,0,1),height .14s cubic-bezier(.2,.8,0,1)}.steer-ring.set{background:none}.steer-ring.dot{box-shadow:none}.steer-ring b{all:initial;position:absolute;left:-10px;top:-10px;min-width:22px;height:22px;border-radius:8px;background:${BLUE};color:#fff;font:700 13px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff,0 2px 6px #0004;cursor:inherit}`; document.head.append(c); }
+  /* in the top layer, so it's above an open dialog too */
+  function draw(c) { const e = document.createElement('div'); e.className = 'steer-ring ' + c; e.setAttribute('aria-hidden', 'true'); document.documentElement.append(e); try { e.popover = 'manual'; e.showPopover(); } catch {} return e; }
+  function around(o, e, spot) {
+    const r = e.getBoundingClientRect(), b = o.querySelector('b'); if (spot) { Object.assign(o.style, { width: '0px', height: '0px', transform: `translate(${r.left + r.width * spot[0]}px,${r.top + r.height * spot[1]}px)` }); return; }
+    const g = 3, x = Math.max(3, r.left - g), y = Math.max(3, r.top - g), w = Math.min(innerWidth - 3, r.right + g) - x, h = Math.min(innerHeight - 3, r.bottom + g) - y;
+    Object.assign(o.style, { width: Math.max(0, w) + 'px', height: Math.max(0, h) + 'px', transform: `translate(${x}px,${y}px)`, borderRadius: Math.min(30, g + (parseFloat(getComputedStyle(e).borderTopLeftRadius) || 5)) + 'px', visibility: w > 0 && h > 0 ? 'visible' : 'hidden' }); if (b) { b.style.left = x < 14 ? '0px' : ''; b.style.top = y < 14 ? '0px' : ''; }
+  }
+  /* the smallest thing that means something: the button rather than the words in it, but never a whole row because it happens to be a link */
+  function under(x, y) {
+    let e = document.elementFromPoint(x, y); while (e?.shadowRoot) { const i = e.shadowRoot.elementFromPoint(x, y); if (!i || i === e) break; e = i; } if (!e) return null;
+    e = e.closest('svg') || e; const b = e.closest(SMALL); if (b && b !== e && b.getBoundingClientRect().height <= 72 && words(b).length <= 40) return b;
+    while (e.parentElement && e.parentElement !== document.body && /^(span|b|i|em|strong|small|tspan)$/.test(e.localName) && words(e) && words(e) === words(e.parentElement)) e = e.parentElement; return e;
+  }
+  function way(e) {
+    if (e === document.body || e === document.documentElement) return 'body'; const one = s => { try { return document.querySelectorAll(s).length === 1; } catch { return false; } }; let s = '';
+    for (let x = e; x && x !== document.documentElement; x = x.parentElement) {
+      const t = x.localName, k = ['data-testid', 'data-id', 'name'].find(k => x.getAttribute(k)), c = [...x.classList].filter(c => /^[a-z][a-z-]{1,30}$/i.test(c) && !/^(on|in|open|active|hover|selected|focus|current)$/.test(c)).slice(0, 2);
+      let p = x.id && /^[a-z][\w-]*$/i.test(x.id) && !/\d{3}/.test(x.id) ? '#' + x.id : k ? `${t}[${k}=${JSON.stringify(x.getAttribute(k))}]` : t + c.map(c => '.' + c).join('');
+      if (!p.startsWith('#') && x.parentElement) { const like = [...x.parentElement.children].filter(y => { try { return y.matches(p); } catch { return false; } }); if (like.length > 1) p += `:nth-child(${[...x.parentElement.children].indexOf(x) + 1})`; }
+      s = s ? p + ' > ' + s : p; if (one(s)) return s;
+    } return s;
+  }
+  /* what an agent can search the code for, when the project was built in a way that says */
+  function made(e) { for (let x = e, i = 0; x && i < 6; x = x.parentElement, i++) { const k = Object.keys(x).find(k => k.startsWith('__reactFiber$')); for (let f = k && x[k], n = 0; f && n < 20; f = f.return, n++) { const c = f.type?.displayName || f.type?.name; if (c?.length > 2 && /^[A-Z]/.test(c)) return c; } const v = x.__vueParentComponent?.type; if (v?.__file || v?.__name) return v.__file || v.__name; } return ''; }
+  const KINDS = { a: 'link', img: 'picture', svg: 'icon', video: 'film', canvas: 'picture', input: 'box', textarea: 'box', select: 'menu' };
+  function about(e, x, y) {
+    const r = e.getBoundingClientRect(), t = e.localName, media = MEDIA.test(t) && r.width > 90 && r.height > 90, kind = e.closest('button,[role=button]') === e ? 'button' : /^h[1-6]$/.test(t) ? 'heading' : t === 'svg' && media ? 'picture' : KINDS[t] || '', T = tidy(e.getAttribute('aria-label') || e.getAttribute('alt') || e.placeholder || e.innerText || e.getAttribute('title'), 48);
+    if (t === 'video') e.pause();
+    return { q: way(e).slice(0, 300), name: T || (kind ? kind[0].toUpperCase() + kind.slice(1) : 'This bit'), ...(T && { said: true }), kind, size: [Math.round(r.width), Math.round(r.height)], ...(media && { spot: [(x - r.left) / r.width, (y - r.top) / r.height].map(n => Math.round(n * 1000) / 1000) }), ...(t === 'video' && { time: Math.round(e.currentTime * 10) / 10 }), from: made(e), page: (location.pathname + location.search + location.hash).slice(0, 300), wide: innerWidth };
+  }
+  function pick(on) { if (on) { stop(); look0(); } picking = on; aim = null; document.documentElement.classList.toggle('steer-pick', on); ring?.remove(); ring = null; }
+  function follow() { beat = 0; for (const m of marks) { if (!m.e?.isConnected) try { m.e = document.querySelector(m.q); } catch {} m.o.style.display = m.e ? 'block' : 'none'; if (m.e) around(m.o, m.e, m.spot); } if (marks.length) beat = requestAnimationFrame(follow); }
+  function mark(L) { for (const m of marks) m.o.remove(); if (L.length) look0(); marks = L.map(m => { const o = draw('set' + (m.spot ? ' dot' : '')), b = document.createElement('b'); b.textContent = m.n; o.append(b); return { ...m, o }; }); if (marks.length && !beat) follow(); }
+  function hover(e) { const t = under(e.clientX, e.clientY); if (!t) return; if (!ring) ring = draw(''); if (t !== aim) { ring.classList.toggle('near', !!aim); aim = t; } around(ring, t); }
+  const gone = () => { ring?.remove(); ring = null; aim = null; };
+  for (const t of ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'touchstart', 'touchend', 'mouseover', 'mouseenter', 'pointerover', 'pointerenter', 'dragstart']) addEventListener(t, e => {
+    if (!picking && Date.now() > deaf) return; e.stopImmediatePropagation(); if (!t.startsWith('touch')) e.preventDefault(); if (!picking) return;
+    if (t === 'pointermove' && e.pointerType !== 'touch') hover(e); if (t === 'pointerdown') { down = [e.clientX, e.clientY]; hover(e); }
+    if (t === 'pointerup' && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 12) { const x = under(e.clientX, e.clientY); down = null; if (!x) return; const m = about(x, e.clientX, e.clientY); deaf = Date.now() + 350; pick(false); say({ point: m }); }
+  }, { capture: true, passive: false });
+  document.addEventListener('mouseleave', () => picking && gone()); addEventListener('pointercancel', gone); addEventListener('scroll', () => picking && gone(), true);
+  addEventListener('keydown', e => { if (!picking || e.key !== 'Escape') return; e.stopImmediatePropagation(); e.preventDefault(); pick(false); say({ unpoint: true }); }, true);
+
   addEventListener('message', e => {
     if (!ok(e.origin) || e.source !== parent || !e.data?.steer) return; home = e.origin; src = e.source;
     if (e.data.hello) return say({ here: true });
     if (e.data.stop) return stop();
+    if (typeof e.data.pick === 'boolean') return pick(e.data.pick);
+    if (Array.isArray(e.data.marks)) return mark(e.data.marks.filter(m => typeof m?.q === 'string').slice(0, 9));
     if (Array.isArray(e.data.play)) play(e.data.play.filter(s => Array.isArray(s) && Object.hasOwn(DO, s[0]) && typeof s[1] === 'string').slice(0, 30), !!e.data.hold);
   });
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, e => { if (e.isTrusted && hand) { stop(); say({ theirs: true }); } }, { capture: true, passive: true });

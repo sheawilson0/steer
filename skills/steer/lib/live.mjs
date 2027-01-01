@@ -11,6 +11,10 @@ import { HOME, ROOT, settings } from './settings.mjs';
 const PORTS = join(HOME, 'ports.json'), PLAYER = '/__steer/player.js', open = new Map();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.pdf': 'application/pdf', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8' };
 
+const PIC = /\.(png|jpe?g|webp|gif|svg)$/i, FILM = /\.(mp4|webm|mov)$/i, OTHER = /\.(png|jpe?g|webp|gif|svg|ico|mp4|webm|mov|mp3|wav|pdf|txt|json|glb|zip)$/i;
+// a picture or a film by itself, in a page, so it can be pointed at
+const alone = (name, film) => `<!doctype html><html><head>${tag()}<style>:root{color-scheme:light dark}html,body{height:100%;margin:0}body{display:grid;place-items:center;background:light-dark(#f4f5f8,#1f2126)}img,video{display:block;max-width:100%;max-height:100vh}</style></head><body><${film ? 'video controls playsinline' : 'img alt=""'} src="${encodeURIComponent(name)}">${film ? '</video>' : ''}</body></html>`;
+
 const loopback = h => /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|.+\.localhost)$/.test(h);
 const here = req => loopback(String(req.headers.host || '').replace(/:\d+$/, ''));   // a page elsewhere can't reach in by pointing its own name at this computer
 export const local = url => { try { const u = new URL(url); return u.protocol === 'file:' || /^https?:$/.test(u.protocol) && loopback(u.hostname); } catch { return false; } };
@@ -84,6 +88,7 @@ function folder(dir) {
     if (!['GET', 'HEAD'].includes(req.method) || p.split('/').some(s => s.startsWith('.'))) return no();
     let f = join(dir, p); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
     if (!existsSync(f)) return no();
+    if (new URL(req.url, 'http://x').searchParams.has('steer') && (PIC.test(f) || FILM.test(f))) { res.writeHead(200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store', 'Content-Security-Policy': `frame-ancestors ${allowed()}` }); return res.end(req.method === 'HEAD' ? '' : alone(basename(f), FILM.test(f))); }
     const size = statSync(f).size, type = TYPES[extname(f).toLowerCase()] || 'application/octet-stream', h = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `frame-ancestors ${allowed()}` };
     if (type.startsWith('text/html')) { res.writeHead(200, h); return req.method === 'HEAD' ? res.end() : addPlayer(createReadStream(f), res); }
     const part = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');   // so a film can be moved about in
@@ -114,7 +119,8 @@ export async function live(url) {
   const own = settings.live?.(url); if (own) return own;
   if (!local(url)) return { url, plays: false };
   const u = new URL(url), file = u.protocol === 'file:', path = file && fileURLToPath(u), at = await serve(file ? pathToFileURL(dirname(path) + '/').href : u.origin);
-  return at ? { url: at + (file ? '/' + encodeURIComponent(basename(path)) + u.search + u.hash : u.href.slice(u.origin.length)), plays: true } : { url, plays: false };
+  const name = file && basename(path), by = file && (PIC.test(name) || FILM.test(name));
+  return at ? { url: at + (file ? '/' + encodeURIComponent(name) + (by ? '?steer' : u.search) + u.hash : u.href.slice(u.origin.length)), plays: by || !OTHER.test(file ? name : u.pathname) } : { url, plays: false };
 }
 
 // why a link can't go up, before anybody sees it broken
