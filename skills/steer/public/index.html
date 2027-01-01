@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Steer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/icon.svg">
+<link rel="preload" href="/dm.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:DM;src:url(/dm.woff2) format('woff2');font-weight:100 1000;font-display:block}
+:root{--bg:#eff0f5;--sheet:#fff;--ink:#15171c;--mid:#5b606b;--sel:#dcdfe8;--hov:#e5e7ee;--btn:#dfe2ea;--btnh:#d3d7e1;--blue:#2f78ee;--blueh:#1f69e0;--bad:#c22f2f;--yes:#178a4c;--not:#a86200;--sh:0 1px 2px #1b20301a,0 10px 30px #1b203017;--ease:cubic-bezier(.2,.8,0,1)}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1c20;--sheet:#24262c;--ink:#eff0f3;--mid:#a0a5b0;--sel:#33363f;--hov:#282a31;--btn:#31343c;--btnh:#3c404a;--blue:#3a83f7;--blueh:#5594fa;--bad:#ff8a80;--yes:#58d194;--not:#ffbe4d;--sh:0 1px 2px #0006,0 10px 30px #0005}}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 DM,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,textarea{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,a:focus-visible{outline:2px solid color-mix(in oklab,var(--ink) 50%,transparent);outline-offset:2px}
+h1,h2,p{margin:0}[hidden]{display:none!important}
+#app{height:100dvh;display:grid;grid-template-columns:296px minmax(0,1fr)}
+/* Straight on the page, with no edge, so the work is the one thing that stands out. What needs looking at is bright and full size; the rest folds into a line each */
+#side{--pick:#9a5a00;--new:#14804a;--slot:#15171c0f;--doing:#3c414c;--lift:#fff;display:flex;flex-direction:column;min-height:0;padding:26px 12px 14px}
+@media(prefers-color-scheme:dark){#side{--pick:#ffbe4d;--new:#58d194;--slot:#ffffff12;--doing:#c9cdd6;--lift:#33363e;--blue:#74aaff}}
+h1{display:flex;align-items:center;gap:9px;font-size:22px;font-weight:700;letter-spacing:-.015em;padding:0 8px 12px}h1 svg{width:20px;height:20px;color:var(--new)}h1.now svg{animation:pop .5s var(--ease)}h1.now .tick{animation:draw .5s .08s var(--ease) backwards}@keyframes pop{0%{transform:scale(.5)}55%{transform:scale(1.25)}}
+#list{flex:1;min-height:0;overflow:auto;scrollbar-width:none;padding-bottom:28px;mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}#list::-webkit-scrollbar{display:none}
+.ic{width:20px;height:20px;flex:none}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:12px;margin-bottom:2px;font-weight:600;line-height:1.35;transition:background .15s}
+.row:hover{background:var(--hov)}.row.on{background:var(--sel)}.row>span:last-child{min-width:0;flex:1;text-wrap:balance}
+.pic{flex:none;width:80px;height:60px;border-radius:9px;overflow:hidden;background:var(--slot);color:var(--mid);display:grid;place-items:center}.pic svg{width:24px;height:24px}.pic img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s}.pic img.in{opacity:1}
+.row small{display:block;margin-top:1px;font-size:13.5px;font-weight:600;color:var(--mid)}.row small i{font-style:normal;font-weight:500;color:var(--mid)}
+.row.pick small{color:var(--pick)}.row.changed small{color:var(--blue)}.row.new small{color:var(--new)}.row.stopped small{color:var(--bad)}
+/* a folded section: its icon, its name, how many */
+.lab{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 10px;margin-bottom:2px;border-radius:12px;font-size:14.5px;font-weight:550;color:var(--mid);transition:background .15s,color .15s}
+.lab:hover{background:var(--hov);color:var(--ink)}.lab span{flex:1}.lab b{font-weight:550;font-variant-numeric:tabular-nums}.lab .go{margin-left:-4px;transition:transform .25s var(--ease)}.lab.open .go{transform:rotate(90deg)}.row+.lab.first{margin-top:22px}
+.thin+.lab{margin-top:8px}
+.thin{display:flex;align-items:baseline;width:100%;min-height:32px;padding:6px 10px 5px 42px;border-radius:10px;margin-bottom:2px;position:relative;font-size:14px;font-weight:450;color:var(--mid)}
+.thin>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thin small{font-size:13px;padding-left:10px}button.thin{transition:background .15s,color .15s}button.thin:hover{background:var(--hov);color:var(--ink)}.thin.on{background:var(--sel);color:var(--ink)}
+.thin.busy{color:var(--doing)}.thin.busy:before{content:'';position:absolute;left:17px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--blue);animation:breathe 2.4s steps(36) infinite}@keyframes breathe{50%{opacity:.3}}
+.making .ic{transform-origin:12% 88%}.making:hover .ic,.making.hit .ic{animation:knock .7s var(--ease)}@keyframes knock{0%,46%,100%{transform:none}22%{transform:rotate(-24deg)}34%{transform:rotate(9deg)}68%{transform:rotate(-16deg)}80%{transform:rotate(6deg)}}
+.later:hover .hand,.later.hit .hand{animation:turn .7s var(--ease)}.hand{transform-origin:12px 12px}@keyframes turn{to{transform:rotate(360deg)}}
+.done:hover .tick,.done.hit .tick{animation:draw .5s var(--ease)}.tick{stroke-dasharray:14}@keyframes draw{from{stroke-dashoffset:14}}
+.lab.hit{color:var(--ink)}
+.row.fresh{animation:fresh 2.6s ease-out}@keyframes fresh{0%,45%{background:color-mix(in oklab,var(--new) 24%,transparent)}}
+.ghost{position:fixed;z-index:9;pointer-events:none;margin:0;background:var(--lift);color:var(--ink);overflow:hidden}
+#foot{padding-top:10px}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 18px;border-radius:12px;background:var(--btn);font-weight:600;transition:background .15s,transform .25s var(--ease);white-space:nowrap}
+.b:hover{background:var(--btnh)}.b:active{transform:scale(.97)}.b.main{background:var(--blue);color:#fff}.b.main:hover{background:var(--blueh)}
+#ask{width:100%;gap:8px}#ask svg{width:18px;height:18px;margin-left:-6px}
+#msg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:0 10px;margin-bottom:4px;color:var(--mid);opacity:0;transition:opacity .2s;pointer-events:none}
+#msg.on{opacity:1;pointer-events:auto}#msg button{color:var(--ink);font-weight:600;padding:8px 0}
+#stage{display:flex;flex-direction:column;min-width:0;min-height:0;padding:26px 28px 20px 26px}
+#top{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 24px;padding-bottom:18px}#top>div:first-of-type{flex:1;min-width:0}
+h2{font-size:24px;font-weight:700;letter-spacing:-.018em;line-height:1.2;text-wrap:balance}
+#what{color:var(--mid);font-size:16px;margin-top:5px;max-width:74ch;text-wrap:pretty;white-space:pre-line}
+/* what they asked for last time, each thing ticked or not. Pressing the label shows it in their own words */
+#asked{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px 20px;flex:0 0 100%;order:1;line-height:21px}#asked ul{display:flex;flex-wrap:wrap;gap:5px 20px;margin:0;padding:0;list-style:none}
+#told{display:inline-flex;align-items:center;gap:5px;color:var(--mid);font-weight:550;border-radius:6px;transition:color .15s}#told:disabled{cursor:default}#told:not(:disabled):hover,#told[aria-expanded=true]{color:var(--ink)}#told svg{transition:transform .25s var(--ease)}#told:disabled svg{display:none}#told[aria-expanded=true] svg{transform:rotate(90deg)}
+#asked li{display:flex;gap:7px;max-width:74ch;font-weight:550}#asked li svg{flex:none;width:16px;height:16px;margin-top:2.5px;color:var(--yes)}#asked li.not svg{color:var(--not)}#asked li i{font-style:normal;font-weight:400;color:var(--mid)}#asked li .tick{animation:draw .5s .15s var(--ease) backwards}
+#words{grid-column:1/-1;max-width:74ch;max-height:min(210px,26dvh);overflow:auto;scrollbar-width:none;color:var(--mid);white-space:pre-line;text-wrap:pretty;overscroll-behavior:contain}#words:not(.peek){padding-bottom:22px;mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}#words.peek{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#tools{display:flex;flex:none;gap:4px;margin:-3px -10px 0 0}
+.t{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 11px;border-radius:10px;color:var(--mid);text-decoration:none;font-weight:550;white-space:nowrap;transition:background .15s,color .15s}.t svg{width:17px;height:17px;flex:none}.t:hover{color:var(--ink);background:var(--hov)}.t[aria-pressed=true]{color:var(--ink);background:var(--sel)}#replay:active svg{transform:rotate(-60deg);transition:transform .15s}
+#back{display:none}
+/* each button's key, shown where its icon was when it's pointed at, so nothing moves */
+@media(hover:hover){[data-key]{position:relative}[data-key]:hover svg{opacity:0}[data-key]:hover:before{content:attr(data-key);position:absolute;left:11px;width:17px;text-align:center;font-weight:650;color:var(--ink)}#ask[data-key]:hover:before{position:static;width:18px;margin:0 -20px 0 -6px}.b[data-n]{position:relative;padding:9px 22px}.b[data-n]:hover:after{content:attr(data-n);position:absolute;right:0;width:22px;text-align:center;font-size:13px;font-weight:600;opacity:.65}}
+#frame{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px;flex:1;min-height:200px}
+.pane{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}.pane>b{padding:0 4px 7px;font-weight:600}.pane.was>b{color:var(--mid)}
+.pane>div{position:relative;flex:1;min-height:0;border-radius:16px;overflow:hidden;background:var(--sheet);box-shadow:var(--sh)}
+.pane>div>:is(iframe,img){position:absolute;left:0;top:0;border:0;max-width:none;transform-origin:0 0;opacity:0;transition:opacity .25s;background:var(--sheet)}.pane>div>.in{opacity:1}.pane>div>.cam{transition:opacity .25s,transform .75s cubic-bezier(.3,.7,.1,1)}
+.pane>div>button{position:absolute;inset:0;width:100%;cursor:pointer}
+#acts{display:flex;flex-wrap:wrap;gap:8px;padding:16px 0 10px}
+#acts[hidden]+#say{margin-top:14px}
+#err{color:var(--bad);font-weight:550;padding:14px 0 0}#err+#acts{padding-top:10px}
+#say{position:relative;background:var(--sheet);border-radius:14px;box-shadow:0 1px 2px #1b203014;cursor:text}
+/* pictures sit above the words, and the button that adds one shares their last line */
+#shots{display:flex;flex-wrap:wrap;gap:8px;padding:12px 12px 0}#shots:empty{display:none}#line{position:relative}
+.shot{position:relative;width:96px;height:68px;border-radius:9px;background:var(--btn);box-shadow:0 0 0 1px #1b20301f,0 2px 6px #1b203029;animation:land .3s var(--ease)}@keyframes land{from{opacity:0;transform:scale(.9)}}
+.shot>button:first-child{display:block;width:100%;height:100%;border-radius:9px;overflow:hidden}.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;transition:opacity .2s}.shot.going img{opacity:.45}
+.off{position:absolute;right:0;top:0;width:32px;height:32px;display:grid;place-items:center}.off:before{content:'';position:absolute;inset:5px;border-radius:7px;background:#16181de0}.off:hover:before{background:#16181d}.off svg{position:relative;width:10px;height:10px;color:#fff}
+#add{position:absolute;left:6px;bottom:6px;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--mid);transition:background .15s,color .15s}#add:hover{background:var(--hov);color:var(--ink)}#add svg{width:20px;height:20px}
+#drop{position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;color:var(--blue);font-weight:600;opacity:0;pointer-events:none;transition:opacity .15s}#drop:before{content:'';position:absolute;inset:5px;border:2px dashed;border-radius:9px}
+#say.over #drop{opacity:1}#say>:not(#drop){transition:opacity .15s,filter .15s}#say.over>:not(#drop){opacity:.15;filter:blur(3px)}
+#big{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:28px;border:0;outline:0;background:var(--bg);cursor:zoom-out}#big img{display:block;width:100%;height:100%;object-fit:contain}
+#shut{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--btn);color:var(--ink)}#shut:hover{background:var(--btnh)}#shut svg{width:14px;height:14px}
+#say textarea{display:block;width:100%;border:0;outline:0;background:none;resize:none;padding:14px 108px 14px 54px;min-height:52px;max-height:190px;field-sizing:content;line-height:24px;font-size:16px;scrollbar-width:none}
+#say textarea::placeholder{color:var(--mid);opacity:1}
+#hint{position:absolute;inset:0 100px 0 0;display:flex;align-items:center;gap:9px;padding:0 0 0 54px;font-size:16px;line-height:24px;color:var(--mid);pointer-events:none;overflow:hidden;white-space:nowrap}#hint span{overflow:hidden;text-overflow:ellipsis}#hint i{font-style:normal;visibility:hidden;overflow:hidden}
+#hint button{flex:none;pointer-events:auto;padding:1px 8px;border-radius:7px;background:var(--btn);color:var(--ink);font-size:13px;font-weight:600;line-height:22px}#hint button:hover{background:var(--btnh)}#hint small{font-size:14px;flex:none}#say.has:not(.mine) #hint small{display:inline}
+#go{position:absolute;right:6px;bottom:6px;min-height:40px;visibility:hidden;opacity:0;transition:opacity .15s,background .15s}#say.has #go{visibility:visible;opacity:1}
+#stage.words #what{font-size:19px;color:var(--ink);line-height:1.5}#stage.words #frame,#stage.words #tools{display:none}#stage.words{max-width:820px;margin:0 auto;width:100%;padding-top:max(26px,21dvh)}   /* from one fixed height, so the heading holds still while the box grows */
+/* Nothing waiting: the last few things they finished, each one a way back in. Under the box on a laptop, under the list on a phone */
+.lately{margin-top:34px;font-weight:550;color:var(--mid)}.lately>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start;margin-top:10px}
+.lately button{display:block;font-size:13.5px;line-height:1.35;color:var(--mid);transition:color .15s}.lately button:hover{color:var(--ink)}.lately .pic{width:100%;height:auto;aspect-ratio:4/3;border-radius:12px;margin-bottom:7px;background:var(--btn);position:relative}.lately .pic:after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ink) 13%,transparent)}.lately .pic img{transition:opacity .25s,transform .5s var(--ease)}.lately button:hover img{transform:scale(1.05)}
+#list>p{padding:0 10px;font-size:17px;color:var(--mid);text-wrap:pretty}
+body.rest #ask{visibility:hidden}   /* the box is already open */
+#stage.asking textarea,#say.long textarea{padding:14px 16px 0}#stage.asking #line,#say.long #line{padding-bottom:56px}#stage.asking textarea{min-height:94px}   /* the buttons get a line of their own, so words never run under them */
+@media(max-width:760px){
+ body{overflow:auto}#app{display:block}#side{height:100dvh;padding:max(22px,env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+ h1{font-size:28px}.row{font-size:17px}.pic{width:92px;height:69px}.row small{font-size:15px}.ic{width:22px;height:22px}.lab{font-size:16px;min-height:48px}.thin{font-size:16px;min-height:44px;padding:10px 10px 10px 44px}.row.on:not(:active){background:none}.thin small{font-size:14px}.thin.busy:before{left:18px}
+ #stage{display:none;height:100dvh;padding:max(12px,env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))}
+ body.in #side{display:none}body.in #stage{display:flex}
+ #back{display:flex;align-items:center;min-width:44px;min-height:44px;margin:-9px -8px 0 -10px;justify-content:center}
+ #top{gap:4px;padding-bottom:12px}h2{font-size:20px}#what{font-size:15px;line-height:1.4;margin-top:3px}#full{display:none}#top{flex-wrap:wrap}#tools{width:100%;margin:0 0 -6px;padding-left:23px}#tools:not(:has(button:not([hidden]))){display:none}.t{min-height:44px;font-size:15px}
+ #asked{grid-template-columns:minmax(0,1fr);gap:4px;order:0;padding-left:30px;font-size:14.5px}#asked ul{flex-direction:column;gap:3px}#asked ul:empty{display:none}#told{min-height:40px;margin-bottom:-4px;justify-self:start;padding-right:14px}#words{max-height:min(118px,14dvh);margin-top:3px}
+ #frame{grid-auto-flow:row;grid-auto-columns:auto;grid-auto-rows:minmax(0,1fr);gap:10px}.pane>b{padding-bottom:5px}#hint button{padding:5px 12px}#big{padding:64px 12px 20px}.shot{width:104px;height:76px}.off{width:40px;height:40px}.off:before{inset:7px}
+ #stage.words #what{font-size:17px}#stage.words{padding-top:max(12px,env(safe-area-inset-top))}body.rest #ask{visibility:visible}
+ .lately{margin-top:30px;padding:0 10px}.lately>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.lately button{font-size:15px}.lately button:nth-child(5){display:none}
+ #acts{padding:12px 0 8px}.b{padding:9px 15px}
+}
+body.flat #side,body.flat #stage>:not(#frame){display:none}body.flat #app{display:block}body.flat #stage{padding:0;height:100dvh}body.flat #frame>.pane>div{border-radius:0;box-shadow:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#asked li .tick{animation:none}}
+</style></head>
+<body>
+<main id="app">
+ <nav id="side" aria-label="Everything here"><h1><span id="count"></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path class="tick" d="m3.200 8.600 3.200 3.200 6.400-7.200"/></svg></h1><div id="list"></div>
+  <div id="foot"><div id="msg" role="status"><span></span><button>Undo</button></div><button class="b" id="ask" data-key="N"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Ask for something</button></div></nav>
+ <section id="stage" aria-live="off">
+  <div id="top"><button id="back" aria-label="Back to the list"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 4.5L7 11l6.5 6.5"/></svg></button><div><h2 id="title"></h2><p id="what"></p></div><div id="asked" hidden><button id="told"><span></span><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 2.500L8 6l-3.500 3.500"/></svg></button><ul></ul><p id="words"></p></div><div id="tools"><button class="t" id="replay" data-key="R"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.200 9a5.800 5.800 0 1 0 1.900-4.300L3 6.600M3 3v3.600h3.600"/></svg>Replay</button><button class="t" id="two" aria-pressed="false" data-key="B"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="3.500" width="5.800" height="11" rx="1.800"/><rect x="10.200" y="3.500" width="5.800" height="11" rx="1.800" fill="currentColor"/></svg>Before and after</button><a class="t" id="full" target="_blank" rel="noopener">Open full size</a></div></div>
+  <div id="frame"></div><p id="err" role="alert" hidden></p><div id="acts"></div>
+  <div id="say"><div id="shots"></div><div id="line"><textarea id="ta" rows="1" aria-label="Say what you’d change"></textarea><div id="hint" hidden></div><button id="add" aria-label="Add a picture" title="Add a picture, or paste one"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.500"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="m4 17.500 4.600-4.200a2 2 0 0 1 2.700 0L17.500 19.500M13.500 15.500l1.800-1.700a2 2 0 0 1 2.700 0l2.600 2.400"/></svg></button><button class="b main" id="go">Send</button></div><div id="drop" aria-hidden="true">Drop it here</div><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></div>
+ </section>
+</main>
+<dialog id="big" aria-label="Your picture"><img alt=""><button id="shut" aria-label="Close"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7"/></svg></button></dialog>
+<script>
+const $ = i => document.getElementById(i), narrow = matchMedia('(max-width:760px)'), ta = $('ta'), WORDS = 'steer-words';
+/* ?empty and ?new show the page with nothing waiting, or on somebody's first day. ?only and ?flat are for the camera (camera.mjs) */
+for (const k of ['words', 'shots', 'open', 'left', 'seen']) { const v = localStorage.getItem('review-' + k); if (v && !localStorage.getItem('steer-' + k)) localStorage.setItem('steer-' + k, v); }   /* what it was called before it had a name */
+const ASK = new URLSearchParams(location.search), ONLY = ASK.get('only'), FLAT = ASK.has('flat'), PRETEND = ASK.has('empty') ? x => x.state !== 'ready' : ASK.has('new') ? () => false : null; if (FLAT) document.body.classList.add('flat');
+let S = { n: -1, items: [] }, cur = null, asking = false, open = JSON.parse(localStorage.getItem('steer-open') || '{}'), undo = null, msgT, busy = false;
+const drafts = JSON.parse(localStorage.getItem(WORDS) || '{}'), keep = () => localStorage.setItem(WORDS, JSON.stringify(drafts));
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
+const IC = d => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = { making: IC('<path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.500 11.500-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.260-2.260a6 6 0 0 0-4.202-1.756L9 2.960l.920.820A6.180 6.180 0 0 1 12 8.400V10l2 2h1.172a2 2 0 0 1 1.414.586L18.500 14.500"/>'), later: IC('<circle cx="12" cy="12" r="9"/><path class="hand" d="M12 7v5l3.200 2"/>'), done: IC('<circle cx="12" cy="12" r="9"/><path class="tick" d="m8.300 12.300 2.600 2.600 4.900-5.500"/>') };
+/* a picture of the bit that changed, taken by the page's server (pic.mjs). Something that's only words has lines instead. Kept between drawings, so the list never blinks */
+const pics = new Map(), WORDY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h8"/></svg>';
+function picOf(x, where = '') {   /* '+' is the one without the dark round it */
+  const k = where + x.id + (x.pic || ''); if (pics.has(k)) return pics.get(k); const e = el('span', 'pic');
+  if (x.pic) { const i = new Image(80, 60); i.alt = ''; i.onload = () => i.classList.add('in'); i.onerror = () => i.remove(); i.src = `/pic/${x.id}${where && '.clean'}.webp?v=${x.pic}`; e.append(i); } else if (!x.url && !x.phone) e.innerHTML = WORDY;
+  pics.set(k, e); return e;
+}
+/* what was finished today, or lately if that's nothing. The newest first, and only what there's a picture of */
+function lately() {
+  const when = x => x.pending?.at || x.at, D = of('done').filter(x => x.pic).sort((a, b) => when(b) - when(a)), T = D.filter(x => when(x) >= new Date().setHours(0, 0, 0, 0)), L = (T.length ? T : D).slice(0, 5); if (!L.length) return null;
+  const e = el('div', 'lately', T.length ? 'Done today' : 'Done lately'), g = el('div'); g.append(...L.map(x => { const b = el('button'); b.append(picOf(x, '+'), x.title); b.onclick = () => pick(x.id, true); return b; })); e.append(g); return e;
+}
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+/* Something just answered counts as where it's going, though it waits six seconds for Undo. What's waiting comes in the order anybody would want it: what only they can settle, then what changed because they asked, then what's new */
+const at = x => x.state === 'sent' ? x.to : x.state, kind = x => x.error ? 'stopped' : x.choices?.length > 1 ? 'pick' : x.again ? 'changed' : 'new', KINDS = ['pick', 'stopped', 'changed', 'new'];
+const SAYS = { pick: 'Pick one', stopped: 'Stopped', changed: 'Look again', new: 'First look' }, left = JSON.parse(localStorage.getItem('steer-left') || '{}'); let since = 0;
+const of = s => { const L = S.items.filter(x => at(x) === s); return s === 'ready' ? L.sort((a, b) => KINDS.indexOf(kind(a)) - KINDS.indexOf(kind(b))) : L; }, item = id => S.items.find(x => x.id === id) || S.items.find(x => x.also?.includes(id)), key = () => asking || !cur ? '*ask' : cur;
+
+let had = 0;
+function side() {
+  const L = of('ready'), n = L.length; $('count').textContent = n ? `${n} to look at` : S.items.length ? 'All looked at' : 'Nothing yet'; document.title = n ? `${n} to look at` : S.set?.name || 'Steer';
+  const h1 = $('count').parentElement, all = !n && S.items.length > 0; h1.classList.toggle('now', all && (h1.classList.contains('now') || had > 0)); h1.lastElementChild.toggleAttribute('hidden', !all); had = n; document.body.classList.toggle('rest', !cur && !asking);
+  const box = $('list'), top = box.scrollTop, out = [], was = new Map([...box.querySelectorAll('[data-id]')].map(e => [e.dataset.id, [e.getBoundingClientRect().top, e.dataset.s]])), y0 = box.getBoundingClientRect();
+  const put = (e, x, s) => { e.dataset.id = x.id; e.dataset.s = s; if (!asking && x.id === cur) { e.classList.add('on'); e.setAttribute('aria-current', 'true'); } if (e.tagName === 'BUTTON') e.onclick = () => pick(x.id, true); out.push(e); return e; };
+  for (const x of L) { const k = kind(x), seen = (k === 'new' || k === 'changed') && left[x.id] === x.at && x.id !== cur, b = put(el('button', 'row ' + (seen ? 'seen' : k)), x, 'ready'), t = el('span', '', x.title); const s = el('small', '', seen ? 'Seen' : SAYS[k]); if (x.project) s.append(el('i', '', ' · ' + x.project)); t.append(s); b.append(picOf(x), t); }
+  const G = [['making', 'Being made'], ['later', 'Later'], ['done', 'Done']].map(([s, name]) => [s, name, s === 'making' ? of(s) : of(s).reverse()]).filter(g => g[2].length);
+  G.forEach(([s, name, A], i) => {
+    const on = open[s] ?? (s === 'making' && !n), h = el('button', `lab ${s}${on ? ' open' : ''}${i ? '' : ' first'}`); h.dataset.id = '*' + s; h.setAttribute('aria-expanded', on);
+    h.innerHTML = ICON[s] + '<span></span><b></b><svg class="go" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 2.500L8 6l-3.500 3.500"/></svg>'; h.children[1].textContent = name; h.children[2].textContent = A.length;
+    h.onclick = () => { open[s] = !on; localStorage.setItem('steer-open', JSON.stringify(open)); side(); }; out.push(h); if (!on) return;
+    if (s === 'making') A.sort((a, b) => !!a.next - !!b.next);
+    for (const x of A) { const r = put(el(s === 'making' || x.state === 'sent' ? 'div' : 'button', 'thin' + (s === 'making' && !x.next ? ' busy' : '')), x, s); r.append(el('span', '', x.title)); if (s === 'making' && (x.next || x.ask)) r.append(el('small', '', x.alone ? 'No agent yet' : x.ask ? 'Sorting' : 'Next')); }
+  });
+  if (!S.items.length && narrow.matches) out.push(el('p', '', 'Ask for something and it turns up here when it’s ready to look at.')); const l = !n && narrow.matches && lately(); if (l) out.push(l);
+  box.replaceChildren(...out); box.scrollTop = top; for (const e of box.querySelectorAll('.thin')) if (e.firstChild.scrollWidth > e.firstChild.clientWidth) e.title = e.firstChild.textContent;
+  if (!was.size || calm.matches) return;
+  /* a row slides from where it was to where it is, one that's come back comes out of the section it was in, and one that's just turned up says so */
+  for (const e of box.querySelectorAll('[data-id]')) {
+    const id = e.dataset.id, o = was.get(id) || fresh.has(id) && was.get('*making'), r = e.getBoundingClientRect(); if (r.top > y0.bottom) continue;
+    if (!o) e.animate([{ opacity: 0, transform: 'translateY(-6px)' }, {}], { duration: 300, easing: 'cubic-bezier(.2,.8,0,1)' }); else if (Math.abs(o[0] - r.top) > 2) e.animate([{ transform: `translateY(${o[0] - r.top}px)`, ...(was.has(id) ? {} : { opacity: 0 }) }, {}], { duration: 420, easing: 'cubic-bezier(.2,.8,0,1)' });
+    if (e.dataset.s === 'ready' && o?.[1] !== 'ready' && fresh.has(id)) { e.classList.add('fresh'); setTimeout(() => fresh.delete(id), 2600); }
+  }
+}
+/* What's been answered makes one trip: the whole row shrinks into the section it's going to, and that section's icon does its job */
+function trip(id, from, row) {
+  const s = at(item(id) || {}), h = $('list').querySelector(`[data-id="*${s}"]`); if (!h || !row) return; const hit = () => { h.classList.add('hit'); setTimeout(() => h.classList.remove('hit'), 800); };
+  if (calm.matches || !from?.width) return; const t = h.querySelector('.ic').getBoundingClientRect(), g = row; g.className += ' ghost'; Object.assign(g.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' }); $('side').append(g);
+  const dx = t.left + t.width / 2 - from.left - from.width / 2, dy = Math.min(t.top + t.height / 2, $('list').getBoundingClientRect().bottom - 14) - from.top - from.height / 2;   /* on a long list that section can be out of sight below */
+  setTimeout(hit, 360);
+  g.animate([{}, { transform: `translate(${dx * .5}px,${dy * .55}px) scale(.62)`, opacity: 1, offset: .5 }, { transform: `translate(${dx}px,${dy}px) scale(.05)`, opacity: .2 }], { duration: 460, easing: 'cubic-bezier(.4,.1,.3,1)' }).onfinish = () => g.remove();
+}
+const fresh = new Set();
+/* The live thing. One pane to use, or two side by side to compare: how it was and how it is now, both close up on what changed.
+   The app does the playing, with the player that's added to it (player.js, live.mjs). It says where the change is, and this moves in on it. */
+const SEEN = 'steer-seen', seenAt = JSON.parse(localStorage.getItem(SEEN) || '{}');
+let panes = [], two = false, want = false, playing = false, setOf = null, waitT;
+const stepsOf = x => (narrow.matches ? x?.showPhone : x?.show) || null, liveOf = x => (narrow.matches ? x?.livePhone : x?.live) || null, linkOf = x => liveOf(x)?.url;
+const beforeUrl = b => b.keep ? `${b.url}#${encodeURIComponent(JSON.stringify(setOf || {}))}` : b.url;   /* an app can send its own settings over, so the only difference is the change */
+const canPlay = x => !!stepsOf(x) && !!liveOf(x)?.plays, canTwo = x => !!liveOf(x)?.before && (!stepsOf(x) || stepsOf(x).some(s => s[0] === 'look'));
+function pane(url, name, pic) {
+  const p = el('div', 'pane' + (name === 'Before' ? ' was' : '')), box = el('div'), i = el(pic ? 'img' : 'iframe'); if (name) p.append(el('b', '', name));
+  if (pic) i.alt = 'How it was'; else { i.allow = 'microphone; clipboard-write; clipboard-read; fullscreen'; i.title = name || 'The live thing'; } i.onload = () => i.classList.add('in'); i.src = pic || url; box.append(i); p.append(box);
+  if (name) { const b = el('button'); b.setAttribute('aria-label', 'Back to using it'); b.onclick = () => compare(false); box.append(b); }
+  const o = { p, box, i, url, name, pic, ready: !!pic, over: !!pic, spot: null }; panes.push(o); $('frame').append(p); fit(); return o;
+}
+function clear() { clearTimeout(waitT); panes = []; playing = want = false; $('frame').replaceChildren(); }
+function frame(url, x) { if (!two && panes[0]?.url === url && panes.length === 1) return; two = false; $('two').setAttribute('aria-pressed', false); clear(); if (!url) return; pane(url); want = canPlay(x) && (ONLY || seenAt[x.id] !== x.at && document.activeElement !== ta); }
+function compare(on) {
+  const x = item(cur); if (!canTwo(x)) return; clear(); two = on; $('two').setAttribute('aria-pressed', on);
+  if (!on) { pane(linkOf(x)); return; }
+  const b = liveOf(x).before, play = canPlay(x); want = play; if (b.pic) pane('', 'Before', b.pic); else if (!b.keep || setOf) pane(beforeUrl(b), 'Before'); pane(linkOf(x), 'Now');
+  if (play) waitT = setTimeout(() => { if (two && want) { say('Couldn’t show the one before'); compare(false); } }, 15000);
+}
+function replay() { const x = item(cur); if (!canPlay(x)) return; const w = two; clear(); if (w) return compare(true); pane(linkOf(x)); want = true; }
+/* Most apps need about 1180 across to look the way they do in their own window, so a smaller space shows all of it, a little smaller. Closer in, what changed fills most of the space */
+function fit() {
+  if (FLAT) { for (const o of panes) Object.assign(o.i.style, { width: '100%', height: '100%', transform: 'none' }); return; }
+  const both = panes.find(o => o.spot && o.name === 'Now')?.spot;
+  for (const o of panes) {
+    const w = o.box.clientWidth, h = o.box.clientHeight; if (!w) continue; const W = narrow.matches ? Math.max(w, 375) : Math.max(two ? 0 : w, 1180), k0 = w / W, H = Math.max(Math.ceil(h / k0), two ? narrow.matches ? 700 : 760 : 0), s = o.spot || two && both;
+    let k = k0, x = 0, y = 0; if (s) { k = Math.max(k0, Math.min(w * (two ? .9 : .74) / s.w, h * (two ? .86 : .7) / s.h, two ? 1.25 : 1.5)); x = Math.min(0, Math.max(w - W * k, w / 2 - (s.x + s.w / 2) * k)); y = Math.min(0, Math.max(h - H * k, s.h * k > h ? 6 - s.y * k : h / 2 - (s.y + s.h / 2) * k)); }   /* too tall to fit: from its top */
+    Object.assign(o.i.style, { width: W + 'px', height: o.pic ? 'auto' : H + 'px', transform: `translate(${x}px,${y}px) scale(${k})` });
+  }
+}
+new ResizeObserver(() => { for (const o of panes) o.i.classList.remove('cam'); fit(); }).observe($('frame'));
+const tell = (o, m) => o.i.contentWindow?.postMessage({ steer: true, review: true, ...m }, new URL(o.url).origin);   /* `review` is what the first app that loaded the player itself still listens for */
+function begin() { const x = item(cur); if (!want || !panes.length || !panes.every(o => o.ready) || two && panes.length < 2) return; want = false; playing = true; clearTimeout(waitT); seenAt[x.id] = x.at; localStorage.setItem(SEEN, JSON.stringify(seenAt)); for (const o of panes) { if (o.pic) continue; o.spot = null; o.over = false; o.i.classList.add('cam'); tell(o, { play: stepsOf(x), hold: two || FLAT }); } }
+addEventListener('message', e => {
+  const o = panes.find(o => o.i.contentWindow === e.source), m = e.data; if (!o || !(m?.steer || m?.review) || e.origin !== new URL(o.url).origin) return;
+  if (m.ready) { o.ready = true; tell(o, { hello: true }); if (o.name !== 'Now' || setOf || !liveOf(item(cur))?.before?.keep) begin(); }
+  if (m.here && o.name !== 'Before') { setOf = m.set || {}; if (two && panes.length === 1) { const b = pane(beforeUrl(liveOf(item(cur)).before), 'Before'); $('frame').prepend(b.p); } else begin(); }
+  if (m.spot) { o.spot = m.spot; fit(); }
+  if (m.done || m.theirs || m.his) { o.over = true; o.lost = m.lost; if (!two) { o.spot = null; fit(); } if (panes.every(o => o.over)) { playing = false; if (m.done && document.activeElement === o.i) { o.i.blur(); focus(); } document.body.dataset.played = (document.body.dataset.played | 0) + 1; } }
+});
+/* An app puts its own cursor somewhere while it plays, which mustn't take theirs. If they pressed in it themselves, it has said so by now and it's theirs */
+addEventListener('blur', () => { if (playing) setTimeout(() => { if (!playing || document.activeElement?.tagName !== 'IFRAME') return; document.activeElement.blur(); focus(); if (document.body.dataset.typing) ta.focus(); }, 60); });
+ta.addEventListener('focus', () => { document.body.dataset.typing = '1'; }); addEventListener('pointerdown', e => { if (!$('say').contains(e.target)) delete document.body.dataset.typing; });
+$('replay').onclick = replay; $('two').onclick = () => compare(!two);
+/* Each thing they asked for, or their own words when nobody's ticked them off yet, as when an agent stopped. Ones not done say why */
+let told = false; const MARK = { yes: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="tick" d="m3.200 8.600 3.200 3.200 6.400-7.200"/></svg>', no: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>' };
+function asked() {
+  const x = asking ? null : item(cur), P = x?.points || [], W = x?.words || '', on = P.length > 0 || !!W && x.state === 'ready'; $('asked').hidden = !on; if (!on) return;
+  $('told').firstElementChild.textContent = P.length ? 'You asked for' : 'You said'; $('told').disabled = !W; $('told').setAttribute('aria-expanded', told); $('told').title = W && !told ? 'See it in your own words' : '';
+  $('asked').querySelector('ul').replaceChildren(...P.map(p => { const e = el('li', p.ok ? '' : 'not'), t = el('span'); e.innerHTML = MARK[p.ok ? 'yes' : 'no']; t.append(el('span', 'sr', p.ok ? 'Done: ' : 'Not done: '), p.t); if (p.why) t.append(el('i', '', ' · ' + p.why)); e.append(t); return e; }));
+  $('words').textContent = W; $('words').hidden = !W || P.length > 0 && !told; $('words').classList.toggle('peek', !told);
+}
+$('told').onclick = () => { told = !told; asked(); for (const t of $('asked').querySelectorAll('.tick')) t.style.animation = 'none'; };
+function stage() {
+  const st = $('stage'), x = item(cur), mac = narrow.matches && x?.url && !x.phone, url = !x || mac ? '' : linkOf(x) || ''; st.className = asking || !x ? 'words asking' : url ? '' : 'words'; st.querySelector('.lately')?.remove();
+  if (asking || !x) {
+    const rest = !asking && S.items.length > 0, l = rest && !narrow.matches && lately(); $('title').textContent = rest ? 'What do you want next?' : 'What do you want?';
+    $('what').textContent = !rest ? S.set?.agent === false ? 'No agent’s listening yet. Ask yours to use Steer, and it picks up what you write here.' : 'Say it however it comes out. It gets split up, and each part turns up in the list when it’s ready to look at.' : of('making').length ? 'What’s being made turns up here by itself.' : ''; $('what').hidden = !$('what').textContent;
+    $('acts').replaceChildren(); $('acts').hidden = $('err').hidden = true; frame(''); $('replay').hidden = $('two').hidden = true; if (l) st.append(l);
+  }
+  else {
+    const C = x.state === 'ready' ? x.choices : [];
+    $('title').textContent = x.title; $('what').hidden = false; $('what').textContent = (x.what || '') + (mac ? '\n\nThis one’s for a bigger screen.' : ''); const real = !narrow.matches && x.real; $('full').href = real || url || '#'; $('full').textContent = real ? S.set?.real : 'Open full size'; $('full').hidden = !real && !url; $('replay').hidden = !url || !canPlay(x); $('two').hidden = !url || !canTwo(x); frame(url, x);
+    $('err').hidden = !x.error; $('err').textContent = x.error || '';
+    $('acts').replaceChildren(...C.map((c, i) => { const b = el('button', 'b' + (i ? '' : ' main'), c); b.dataset.n = i + 1; b.onclick = () => answer(c); return b; })); $('acts').hidden = !C.length;
+    if (x.draft && !drafts[x.id]) drafts[x.id] = x.draft; if (x.shots && !shots[x.id]) shots[x.id] = x.shots;
+  }
+  asked(); gi = -1; const v = drafts[key()] || ''; if (ta.value !== v) ta.value = v; typed();
+}
+/* What they're likely to say waits in grey. Tab puts it in, and Tab again swaps it for the next */
+let gi = -1; const guesses = () => { const x = item(cur); return !asking && x?.state === 'ready' && x.guess || []; };
+const own = () => ta.value && ta.value !== guesses()[gi];
+function hint() {
+  const G = guesses(), v = ta.value, h = $('hint'), on = G.length && !own() && (!v || G.length > 1); h.hidden = !on; ta.placeholder = asking || !cur ? 'Type or talk' : G.length && !v ? '' : item(cur)?.state === 'ready' ? 'Or say what you’d change' : 'Say what you want done';
+  if (!on) return; const b = el('button', '', narrow.matches ? v ? 'Another' : 'Use' : 'Tab'); b.type = 'button'; b.onclick = take; h.replaceChildren(el(v ? 'i' : 'span', '', v || G[0]), b); if (v && !narrow.matches) h.append(el('small', '', 'for another'));
+}
+function take() { const G = guesses(); if (!G.length || own()) return false; gi = (gi + 1) % G.length; ta.value = G[gi]; drafts[cur] = ta.value; keep(); if (!narrow.matches) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } typed(); return true; }
+/* Pictures, pasted, dropped or chosen. Each goes up as it lands, so it's still there after a refresh, and leaves with whatever's said next */
+const SHOTS = 'steer-shots', shots = JSON.parse(localStorage.getItem(SHOTS) || '{}'), tiles = new Map(), going = new Map(), MOST = 10; let landing = Promise.resolve(), lost = 0, overT;
+const mine = (k = key()) => shots[k] || [], keepShots = () => localStorage.setItem(SHOTS, JSON.stringify(shots)), has = k => mine(k).length + [...going.values()].filter(v => v === k).length;
+const oops = t => { $('err').textContent = t || !asking && item(cur)?.error || ''; $('err').hidden = !$('err').textContent; };
+function tile(src, name) {
+  const e = el('div', 'shot' + (name ? '' : ' going')), b = el('button'), i = new Image(), x = el('button', 'off'); e.name = name; i.alt = ''; i.src = src; b.setAttribute('aria-label', 'See it full size'); b.append(i); x.setAttribute('aria-label', 'Take this picture off'); x.innerHTML = $('shut').innerHTML; e.append(b, x);
+  b.onclick = () => { $('big').firstElementChild.src = i.src; $('big').showModal(); }; const off = () => { const k = going.get(e) || key(); going.delete(e); if (e.name) { shots[k] = mine(k).filter(n => n !== e.name); keepShots(); } typed(); }; x.onclick = () => { off(); ta.focus(); };
+  if (name) i.onerror = off; return e;
+}
+function drawShots() { const k = key(); $('shots').replaceChildren(...mine(k).map(n => { if (!tiles.has(n)) tiles.set(n, tile('/shot/' + n, n)); return tiles.get(n); }), ...[...going].filter(g => g[1] === k).map(g => g[0])); }
+function add(files) {
+  const k = key(); if (!k) return; const F = [...files], P = F.filter(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type)), G = P.filter(f => f.size <= 20e6), L = G.slice(0, Math.max(0, MOST - has(k)));
+  oops(P.length < F.length ? 'Only pictures go in here.' : G.length < P.length ? 'That picture’s too big. 20 MB is the most.' : L.length < G.length ? `${MOST} pictures is the most at once.` : '');
+  for (const f of L) {
+    const e = tile(URL.createObjectURL(f)); going.set(e, k);
+    landing = landing.then(async () => {
+      if (!going.has(e)) return;
+      try { const r = await fetch('/api/shot', { method: 'POST', headers: { 'Content-Type': f.type, 'X-Steer': '1' }, body: f }); if (!r.ok) throw 0; const { name } = await r.json(); if (!going.delete(e)) return; e.name = name; e.classList.remove('going'); tiles.set(name, e); shots[k] = [...mine(k), name]; keepShots(); }
+      catch { if (!going.delete(e)) return; lost++; if (key() === k) oops('That picture didn’t go in. Try it again.'); } typed();
+    });
+  }
+  typed(); if (!narrow.matches) ta.focus();
+}
+function typed() { drawShots(); $('say').classList.remove('long'); $('say').classList.toggle('has', !!ta.value.trim() || has(key()) > 0); hint(); if (!CSS.supports('field-sizing', 'content')) { ta.style.height = 'auto'; ta.style.height = Math.min(190, ta.scrollHeight) + 'px'; } if (narrow.matches && ta.value) $('say').classList.toggle('long', ta.scrollHeight > 60); }
+function pick(id, press) { const o = item(cur); if (o && cur !== id && Date.now() - since > 1500) { left[cur] = o.at; localStorage.setItem('steer-left', JSON.stringify(left)); } if (cur !== id) { since = Date.now(); told = false; } asking = false; cur = id; history.replaceState(null, '', id ? '#' + id : location.pathname); if (narrow.matches) document.body.classList.toggle('in', !!id && (press || document.body.classList.contains('in'))); side(); stage(); }
+function say(t, id) { clearTimeout(msgT); undo = id || null; $('msg').firstElementChild.textContent = t; $('msg').lastElementChild.hidden = !id; $('msg').classList.add('on'); msgT = setTimeout(() => { $('msg').classList.remove('on'); undo = null; }, id ? 5600 : 5000); }
+const post = async (p, b) => { const r = await fetch('/api/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Steer': '1' }, body: JSON.stringify(b) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+
+async function answer(choice) {
+  if (busy) return; const k = key(); if (!choice && !ta.value.trim() && !has(k)) return; busy = true;
+  try {
+    if ([...going.values()].includes(k)) { const l = lost; $('go').textContent = 'Sending'; await landing; if (key() !== k || lost !== l) return; }   /* a picture still on its way goes with the words */
+    const text = ta.value.trim(), pics = mine(k); if (!choice && !text && !pics.length) return; const sent = () => { delete drafts[k]; delete shots[k]; keep(); keepShots(); };
+    if (asking || !cur) { $('go').textContent = 'Sending'; S = await post('ask', { text, shots: pics }); sent(); asking = false; say('Sent'); pick(narrow.matches ? null : of('ready')[0]?.id || null); if (narrow.matches) document.body.classList.remove('in'); return; }
+    const id = cur, was = item(id), L = of('ready'), i = L.findIndex(x => x.id === id); const e = $('list').querySelector(`[data-id="${CSS.escape(id)}"]`), from = e?.getBoundingClientRect(), row = e?.cloneNode(true); if (item(id)?.state !== 'ready') await post('back', { id });
+    S = await post('answer', { id, choice, text, shots: pics }); sent(); const R = of('ready'); say(!text && !pics.length && was?.ends?.[choice] ? 'Done' : 'Sent', id);
+    pick((R[i < 0 ? 0 : i] || R[0])?.id || null); if (!R.length) { document.body.classList.remove('in'); ta.blur(); } trip(id, from, row);
+  } catch { $('err').hidden = false; $('err').textContent = 'That didn’t send. Your words are still here.'; }
+  finally { busy = false; $('go').textContent = 'Send'; }
+}
+$('msg').lastElementChild.onclick = async () => { const id = undo; if (!id) return; try { S = await post('undo', { id }); const x = item(id); if (x?.draft) drafts[id] = x.draft; if (x?.shots) shots[id] = x.shots; $('msg').classList.remove('on'); pick(id, true); } catch { say('It’s already gone'); } };
+$('ask').onclick = () => { asking = true; if (narrow.matches) document.body.classList.add('in'); side(); stage(); ta.focus(); };
+$('back').onclick = () => { asking = false; document.body.classList.remove('in'); side(); };
+$('go').onclick = () => answer(''); $('say').onclick = e => [$('say'), $('shots'), $('line')].includes(e.target) && ta.focus();
+$('add').onclick = () => $('file').click(); $('file').onchange = () => { add($('file').files); $('file').value = ''; }; $('big').onclick = () => $('big').close();
+/* Copied from Word or a web page, words come with a picture of themselves. The words are what was meant */
+addEventListener('paste', e => { const d = e.clipboardData, F = [...d.files]; if (!F.length || $('big').open || $('say').offsetParent === null || d.types.includes('text/html') && d.getData('text/plain').trim()) return; e.preventDefault(); add(F); });
+/* Dropped anywhere but on the live thing, which may want the file itself */
+const over = on => { clearTimeout(overT); $('say').classList.toggle('over', on); };
+addEventListener('dragover', e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); const ok = $('say').offsetParent !== null; e.dataTransfer.dropEffect = ok ? 'copy' : 'none'; over(ok); overT = setTimeout(() => over(false), 300); });
+addEventListener('drop', e => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); over(false); if ($('say').offsetParent !== null) add(e.dataTransfer.files); });
+ta.oninput = () => { const k = key(); if (k) { if (ta.value) drafts[k] = ta.value; else { delete drafts[k]; const x = item(k); if (x) delete x.draft; } keep(); } typed(); };
+addEventListener('keydown', e => { if (e.key !== 'Tab' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || document.activeElement !== ta && document.activeElement !== document.body) return; if (take()) e.preventDefault(); });
+/* R plays it again, B is before and after, 1 to 4 press an answer, N asks for something, Esc leaves the box so these work */
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('big').open) return; if (e.key === 'Escape' && document.activeElement === ta) return ta.blur(); if (/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName)) return;
+  const x = item(cur), k = e.key.toLowerCase(), to = k === 'r' && !asking && canPlay(x) ? replay : k === 'b' && !asking && canTwo(x) ? () => compare(!two) : k === 'n' ? () => !cur || asking ? ta.focus() : $('ask').click() : /^[1-4]$/.test(k) && !asking ? () => $('acts').children[k - 1]?.click() : null; if (to) { e.preventDefault(); to(); }
+});
+ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !narrow.matches) { e.preventDefault(); answer(''); } };
+addEventListener('keydown', e => { if (e.target === ta || e.metaKey || e.ctrlKey || e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return; const L = of('ready'), i = L.findIndex(x => x.id === cur), x = L[i + (e.key === 'ArrowDown' ? 1 : -1)]; if (x) { e.preventDefault(); pick(x.id); } });
+narrow.addEventListener('change', () => { document.body.classList.remove('in'); side(); stage(); });
+addEventListener('hashchange', () => { const x = item(location.hash.slice(1)); if (x) pick(x.id, true); });
+
+/* What's open stays as it is while the list changes round it, unless it's the thing that changed and nobody's started writing */
+async function look() {
+  if (busy) return; try {
+    const d = await (await fetch('/api/items' + (ONLY ? '?only=' + encodeURIComponent(ONLY) : ''), { cache: 'no-store' })).json(); if (PRETEND) d.items = d.items.filter(PRETEND); if (busy || d.n === S.n) return; const first = S.n < 0, was = item(cur), had = new Set(of('ready').map(x => x.id)); S = d; const x = item(cur);
+    if (x && x.id !== cur) { if (drafts[cur] && !drafts[x.id]) { drafts[x.id] = drafts[cur]; delete drafts[cur]; keep(); } return pick(x.id); }   /* the one that's open was joined to another */
+    if (!first) for (const n of of('ready')) if (!had.has(n.id)) fresh.add(n.id);
+    if (first) { const h = item(location.hash.slice(1)); pick((h || of('ready')[0])?.id || null, !!h); return; }
+    side(); if (asking) return; if (!x || !was) { if (!cur && of('ready').length && (document.activeElement === ta || ta.value.trim() || has('*ask'))) { asking = true; side(); } else if (!cur && !of('ready').length) stage(); else pick(of('ready')[0]?.id || null); } else if (x.at !== was.at || x.error !== was.error) { if (!ta.value.trim() && !has(cur) || x.error) { if (x.at !== was.at && x.state === 'ready') clear(); stage(); } }
+  } catch {}
+}
+look(); setInterval(() => document.hidden || look(), 3000); document.addEventListener('visibilitychange', () => document.hidden || look());
+</script></body></html>

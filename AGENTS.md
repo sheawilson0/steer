@@ -1,0 +1,15 @@
+# Steer
+
+One page in the browser where somebody looks at what their agents have finished, a card at a time, and answers it.
+
+- **It's a skill, not an app.** Everything is in `skills/steer/`, which is what gets installed. Nothing to build, nothing to download, no packages: Node and a browser. Keep it that way.
+- **Nothing in it belongs to one person or project.** What differs is in `lib/settings.mjs`, and anyone's own goes in `~/.steer/settings.mjs`.
+- **T3 Code only carries the answer back.** With it, an answer wakes the thread that made the thing. Without it, the agent runs `wait`. Everything else is the same.
+- **Any app replays without being changed.** `lib/live.mjs` shows it through a port of its own and adds `public/player.js` on the way past. Only apps and files on this computer; other sites are shown as they are.
+- **Before is a picture**, taken by `making` after the same steps. A link given as `--before` is used instead.
+- **Writing is for somebody who isn't technical.** The page, the card and the help say "they", never "the user".
+- **Shortcuts** show only when a button's pointed at, in the place its icon was, so nothing moves: R, B, N, and 1 to 4 for the answers. Arrows move through the list, Esc leaves the box.
+- **The list** sits straight on the page, so the work is the one thing that stands out. `?empty` and `?new` show the page with nothing waiting and on a first day.
+- **Only this computer can use it.** Every server here listens on loopback, checks the Host it's asked as, and answers are only taken from the page itself, because they start agents that can change things.
+
+Before handing back: `npm test`, then use the page at laptop and phone width, light and dark. The tests make their own pretend page, T3 and camera, and one plays a change in a real Chrome. To try it by hand without touching real cards, set `STEER_HOME` to an empty folder, `STEER_PORT` to a free port and `STEER_T3=none`.
