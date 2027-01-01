@@ -1,5 +1,6 @@
 ---
 name: steer
+license: MIT
 description: Steer is the page where a person looks at their agents' finished work (the real thing, a replay of the change, before and after) and answers it. Use before you change or make anything they can see (a screen, page, app, poster, film, document), so there's a picture of how it was, and again when it's finished, instead of describing it in chat or opening a preview. Also use when you need them to choose or decide, or when they mention Steer or ask what's waiting for them.
 ---
 
@@ -7,7 +8,7 @@ description: Steer is the page where a person looks at their agents' finished wo
 
 The person steers and you do the work. They look at a page, not this conversation, so a card has to make sense to somebody who hasn't read a word of it.
 
-The command is `steer.mjs`, beside this file. It needs Node 18 or newer, and Node 22 with Chrome, Edge or Brave for pictures. The page starts and opens by itself the first time. Run it with nothing after it for every option. That help is the whole of it, so there's no need to read the code:
+The command is `steer.mjs`, beside this file. It needs Node 22 or newer, and Chrome, Edge or Brave for pictures. If Node is missing or older, say so in a sentence and offer to install it for them. The page starts and opens by itself the first time. Run it with nothing after it for every option. That help is the whole of it, so there's no need to read the code:
 
 ```sh
 node <this folder>/steer.mjs
