@@ -136,7 +136,7 @@
   for (const t of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(t, e => { if (e.isTrusted && hand) { stop(); say({ theirs: true }); } }, { capture: true, passive: true });
   /* something's showing, which can be well before the last of it has loaded */
   try { new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) parent.postMessage({ steer: true, paint: true }, '*'); }).observe({ type: 'paint', buffered: true }); } catch {}
-  /* ready once the page has loaded and stopped building itself */
-  let last0 = performance.now(), told = false; const seeing = new MutationObserver(() => { last0 = performance.now(); }); seeing.observe(document.documentElement, { childList: true, subtree: true });
+  /* ready once the page has loaded and stopped building itself. Words changing isn't building, and nor is a part that keeps changing, or a page with a clock on it would never be ready */
+  let last0 = performance.now(), told = false; const ticks = new WeakMap(), seeing = new MutationObserver(L => { const now = performance.now(); for (const m of L) { if (![...m.addedNodes, ...m.removedNodes].some(n => n.nodeType === 1)) continue; const k = ticks.get(m.target) || { n: 0, at: -1e4 }; if (now - k.at > 150) { k.n++; k.at = now; } ticks.set(m.target, k); if (k.n < 5) last0 = now; } }); seeing.observe(document.documentElement, { childList: true, subtree: true });
   const began = performance.now(), t = setInterval(() => { const now = performance.now(); if (told || document.readyState !== 'complete' || now - last0 < 350 && now - began < 6000) return; told = true; clearInterval(t); seeing.disconnect(); parent.postMessage({ steer: true, ready: true }, '*'); }, 100);
 })();

@@ -11,12 +11,19 @@ const windows = ['Google/Chrome', 'Microsoft/Edge', 'BraveSoftware/Brave-Browser
 const linux = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'].map(n => '/usr/bin/' + n).concat('/snap/bin/chromium');
 export const browser = () => typeof WebSocket === 'undefined' ? '' : [process.env.STEER_CHROME, ...({ darwin: mac, win32: windows }[process.platform] || linux)].find(p => p && existsSync(p)) || '';
 
+// If Steer's stopped while one's open, the Chrome goes with it instead of staying behind out of sight
+const opened = new Map(), ENDS = ['SIGTERM', 'SIGINT', 'SIGHUP'];
+const closeAll = () => { for (const [p, dir] of opened) { p.kill('SIGKILL'); try { rmSync(dir, { recursive: true, force: true }); } catch {} } opened.clear(); };
+const ended = s => { closeAll(); watch(false); if (!process.listenerCount(s)) process.kill(process.pid, s); };
+const watch = on => { for (const s of ENDS) process[on ? 'on' : 'off'](s, ended); process[on ? 'on' : 'off']('exit', closeAll); };
+
 export async function chrome({ width = 1440, height = 900, phone = false, dark = false } = {}) {
   const path = browser(); if (!path) throw new Error('There\'s no Chrome to take pictures with.');
   const dir = mkdtempSync(join(tmpdir(), 'steer-chrome-')), file = join(dir, 'DevToolsActivePort');
   // every frame in one process, so a picture can reach the app inside the page
   const p = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars', '--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process', 'about:blank'], { stdio: 'ignore' });
-  let gone = false; p.on('error', () => { gone = true; }); p.on('exit', () => { gone = true; });
+  if (!opened.size) watch(true); opened.set(p, dir); const left = () => { gone = true; if (opened.delete(p) && !opened.size) watch(false); };
+  let gone = false; p.on('error', left); p.on('exit', left);
   const close = async () => { if (!gone) { p.kill(); for (let i = 0; i < 30 && !gone; i++) await nap(50); if (!gone) p.kill('SIGKILL'); } rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); };
   try {
     for (let i = 0; i < 200 && !existsSync(file) && !gone; i++) await nap(50);

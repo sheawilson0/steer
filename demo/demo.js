@@ -5,7 +5,7 @@
   const card = (id, o) => ({ id, state: 'ready', choices: ['Happy'], ends: { Happy: 'done' }, again: false, at: now, pic: 1, url: 'app', phone: 'app', ...o, ...(o.show && { showPhone: o.show }), ...(o.live && { livePhone: o.live }) });
   const S = { n: 1, set: { name: 'Steer', real: 'Open the real one', agent: true }, items: [
     card('nights', { title: 'Pick your nights on a calendar', what: 'It was two boxes to fill in. Now you press the day you arrive and the day you leave, or drag from one to the other, and the price keeps up.', show: nights, live: { ...app(), before: app('was=dates') }, guess: ['Make the button the colour of the sea'] }),
-    card('player', { title: 'The little player opens into the big one', what: 'Press the bar and it opens out from where it is, cover and all. It used to jump to another page.', show: play, live: { ...app('', 'music'), before: app('was', 'music') }, guess: ['Lovely, a bit slower'] }),
+    card('player', { title: 'The little player opens into the big one', what: 'Press the bar and it opens out from where it is, and the cover fills the page with its colour. It used to jump to a plain page.', show: play, live: { ...app('', 'music'), before: app('was', 'music') }, guess: ['Lovely, a bit slower'] }),
     card('timer', { title: 'Which timer is nicest to set?', what: 'All three work, so drag them. I’d pick the ring, because you can see how much of the hour it takes.', choices: ['The ring', 'The block', 'The ruler'], ends: {}, live: app('', 'timer') }),
   ] };
   const find = id => S.items.find(x => x.id === id), held = new Map(), nap = ms => new Promise(r => setTimeout(r, ms)), change = (x, o) => { Object.assign(x, o); for (const k in o) if (o[k] === undefined) delete x[k]; S.n++; };
