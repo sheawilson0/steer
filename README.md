@@ -4,6 +4,8 @@ Your agents do the work. You look at it on one page, a card at a time, and say w
 
 ![A change plays by itself, somebody presses a button to say that's the bit they mean, asks for it in the colour of the sea, and it comes back changed](docs/steer.webp)
 
+**[Try the demo](https://sheawilson0.github.io/steer/)**, with nothing to install. It's the real page with made-up apps on it and nobody behind it.
+
 Agents report back in chat, so you end up reading about work instead of looking at it. Steer is a skill that teaches them to put the real thing in front of you instead:
 
 - **It plays the change for you.** A pointer does the steps on your actual app, then lights up what's different. Press Replay to see it again, or take over and use it yourself.
@@ -54,16 +56,6 @@ Anything running on your computer (`localhost`) and any file: a page, a picture,
 ## Keys
 
 R replays, B is before and after, P points, 1 to 4 press an answer, N asks for something new, and the arrows move through the list. Each one shows when you point at its button.
-
-## Try it first
-
-The demo is the real page with a made-up travel site on it and nobody behind it. Download this repo, then:
-
-```sh
-node demo/build.mjs --serve 7900
-```
-
-and open http://localhost:7900.
 
 ## Make it yours
 

@@ -29,20 +29,15 @@ h2{font-size:31px;line-height:1.1;font-weight:600;letter-spacing:-.02em}
 #go{margin-top:14px;height:60px;border-radius:18px;background:var(--go);color:var(--on);font-size:19px;font-weight:600;transition:transform .3s var(--ease)}#go:hover{transform:scale(1.015)}.sea #go{color:#fff}
 #free{padding-top:12px;font-size:15px;color:var(--mid);text-align:center}
 @media(max-width:760px){#all{display:block;height:auto;min-height:0;padding:10px}#place{height:min(52vh,400px)}#name{left:20px;bottom:18px}#name h1{font-size:50px}#name p{font-size:17px;margin-bottom:5px}#brand{left:20px;top:16px}#more{right:14px;top:14px;bottom:auto;gap:7px}#more button{width:44px;height:44px;border-radius:13px}#more button:nth-child(n+4){display:none}#book{height:auto;padding:24px 12px 12px}#nav{display:none}h2{font-size:27px}#month{margin-top:16px}#sum{padding-top:18px}}
-/* the one where they pick */
-#pick{height:100dvh;min-height:560px;display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:26px}#pick figure{margin:0;display:flex;flex-direction:column;gap:14px;font-size:20px;font-weight:600}#pick div{position:relative;flex:1;border-radius:26px;overflow:hidden;color:#fff}#pick img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:4%}
-#pick .big h1{position:absolute;right:30px;top:6%;font-size:104px;line-height:1;font-weight:700;letter-spacing:-.05em}#pick .big img{object-position:20%}#pick .low:after{content:'';position:absolute;inset:45% 0 0;background:linear-gradient(transparent 30%,#05080cb0)}#pick .low h1{position:absolute;z-index:1;left:28px;bottom:26px;font-size:62px;line-height:1;font-weight:600;letter-spacing:-.035em}
-@media(max-width:760px){#pick{grid-template-columns:1fr;height:auto;padding:12px}#pick div{flex:none;height:300px}#pick .big h1{font-size:72px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <script>
-/* A made-up travel site, for showing Steer. ?was=dates and ?was=photo are how two things were before, ?sea is after one more change, ?pick is two ways to do one thing */
+/* A made-up travel site, for showing Steer. ?was=dates is how it was before, and ?sea is after one more change */
 const Q = new URLSearchParams(location.search), was = Q.get('was'), PLACES = [['manarola', 'Manarola', 'Italy', 118], ['lisbon', 'Lisbon', 'Portugal', 96], ['zakynthos', 'Zakynthos', 'Greece', 104], ['rome', 'Rome', 'Italy', 132], ['phi-phi', 'Phi Phi', 'Thailand', 74]];
 if (Q.has('sea')) document.documentElement.classList.add('sea');
 const el = (t, p, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; }, $ = i => document.getElementById(i), pic = p => el('img', { src: p[0] + '.webp', alt: p[1] });
 let here = PLACES[0], from = 0, to = 0, drag = false;
-if (Q.has('pick')) document.body.innerHTML = '<main id="pick"><figure><div class="big"><img src="phi-phi.webp" alt="Phi Phi"><h1>Phi Phi</h1></div>Across the sky</figure><figure><div class="low"><img src="phi-phi.webp" alt="Phi Phi"><h1>Phi Phi</h1></div>In the corner</figure></main>';
-else {
+{
   document.body.innerHTML = `<main id="all"><section id="place"><div id="brand">Somewhere</div><div id="name"><p></p><h1></h1></div><div id="more"></div></section><section id="book"><nav id="nav"><button>Trips</button><button>Saved</button></nav><h2>When are you going?</h2>${was === 'dates' ? '<button class="field"><small>Arrive</small>Add a date</button><button class="field"><small>Leave</small>Add a date</button>' : '<div id="month">June 2027<span><button aria-label="The month before"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button><button aria-label="The next month"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button></span></div><div id="days"></div>'}<div id="sum"><span></span><b></b></div><button id="go">Book it</button><p id="free">Change it for free until the day before</p></section></main>`;
   $('place').prepend(pic(here));
   if ($('days')) {
@@ -65,7 +60,7 @@ function others() { $('more').replaceChildren(...PLACES.filter(p => p !== here).
 /* the small photo grows until it's the big one */
 function go(p, b) {
   const box = $('place').getBoundingClientRect(), r = b.getBoundingClientRect(), old = $('place').querySelector(':scope>img'), i = pic(p); here = p; draw();
-  if (was === 'photo' || matchMedia('(prefers-reduced-motion:reduce)').matches) { old.replaceWith(i); return others(); }
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { old.replaceWith(i); return others(); }
   const g = el('div', { className: 'grow' }, i); Object.assign(g.style, { left: r.left - box.left + 'px', top: r.top - box.top + 'px', width: r.width + 'px', height: r.height + 'px' }); Object.assign(i.style, { width: box.width + 'px', height: box.height + 'px' }); old.after(g); b.style.visibility = 'hidden';
   const k = r.height / box.height, o = { duration: 720, easing: 'cubic-bezier(.3,.75,.05,1)', fill: 'forwards' }; i.animate([{ transform: `translate(-50%,-50%) scale(${k * 1.1})` }, { transform: 'translate(-50%,-50%) scale(1)' }], o);
   for (const e of $('name').children) e.animate([{ opacity: 0, transform: 'translateY(18px)' }, {}], { duration: 520, delay: 180, easing: 'cubic-bezier(.2,.8,0,1)', fill: 'backwards' });

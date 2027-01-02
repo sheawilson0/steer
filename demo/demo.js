@@ -1,12 +1,12 @@
-/* Steer with nobody behind it, for trying out. It's the real page and the real player, on a made-up travel site. This stands in for the server: it has three cards, remembers what's said until the page is refreshed, and one thing it can really do. Anything else comes back as what an agent would have been told. */
+/* Steer with nobody behind it, for trying out. It's the real page and the real player, on three made-up apps. This stands in for the server: it has three cards, remembers what's said until the page is refreshed, and one thing it can really do. Anything else comes back as what an agent would have been told. */
 (() => {
-  const real = window.fetch, here = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, ''), app = q => ({ url: here + 'app/' + (q ? '?' + q : ''), plays: true }), now = Date.now();
-  const words = import(here + 'spots.mjs'), nights = [['press', '"16 June"'], ['press', '"20 June"'], ['look', '#book']], grow = [['wait', '300'], ['press', '#more [aria-label=Lisbon]'], ['wait', '1100'], ['press', '#more [aria-label=Zakynthos]'], ['wait', '900'], ['look', '#place']];
+  const real = window.fetch, here = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, ''), app = (q, at = 'app') => ({ url: here + at + '/' + (q ? '?' + q : ''), plays: true }), now = Date.now();
+  const words = import(here + 'spots.mjs'), nights = [['press', '"16 June"'], ['press', '"20 June"'], ['look', '#book']], play = [['wait', '400'], ['press', '#bar'], ['wait', '1500'], ['look', '#in']];
   const card = (id, o) => ({ id, state: 'ready', choices: ['Happy'], ends: { Happy: 'done' }, again: false, at: now, pic: 1, url: 'app', phone: 'app', ...o, ...(o.show && { showPhone: o.show }), ...(o.live && { livePhone: o.live }) });
   const S = { n: 1, set: { name: 'Steer', real: 'Open the real one', agent: true }, items: [
     card('nights', { title: 'Pick your nights on a calendar', what: 'It was two boxes to fill in. Now you press the day you arrive and the day you leave, or drag from one to the other, and the price keeps up.', show: nights, live: { ...app(), before: app('was=dates') }, guess: ['Make the button the colour of the sea'] }),
-    card('photos', { title: 'A small photo grows into the big one', what: 'Press a place and its photo opens out from where it was, instead of swapping.', show: grow, live: { ...app(), before: app('was=photo') }, guess: ['Lovely, a bit slower'] }),
-    card('name', { title: 'Where should the name go?', what: 'Across the sky, because you read it first and it leaves the sea alone. The corner is safer on a busy photo.', choices: ['Across the sky', 'In the corner'], ends: {}, live: app('pick') }),
+    card('player', { title: 'The little player opens into the big one', what: 'Press the bar and it opens out from where it is, cover and all. It used to jump to another page.', show: play, live: { ...app('', 'music'), before: app('was', 'music') }, guess: ['Lovely, a bit slower'] }),
+    card('timer', { title: 'Which timer is nicest to set?', what: 'All three work, so drag them. I’d pick the ring, because you can see how much of the hour it takes.', choices: ['The ring', 'The block', 'The ruler'], ends: {}, live: app('', 'timer') }),
   ] };
   const find = id => S.items.find(x => x.id === id), held = new Map(), nap = ms => new Promise(r => setTimeout(r, ms)), change = (x, o) => { Object.assign(x, o); for (const k in o) if (o[k] === undefined) delete x[k]; S.n++; };
   const told = async p => { const { withSpots } = await words; return withSpots([p.choice && `They pressed "${p.choice}".`, p.text && `They wrote:\n${p.text}`].filter(Boolean).join('\n\n'), p.spots).replace(/`/g, ''); };
@@ -14,7 +14,7 @@
     const end = p.text || p.spots.length || p.shots.length ? '' : x.ends[p.choice], { at } = await words; delete x.to; if (end) return change(x, { state: end, at: Date.now() });
     change(x, { state: 'making', at: Date.now() }); await nap(3200); const say = at([p.choice, p.text].filter(Boolean).join('. '), p.spots), back = { state: 'ready', at: Date.now(), again: true, guess: undefined, choices: ['Happy'], ends: { Happy: 'done' }, words: say };
     if (x.id === 'nights' && x.pic === 1 && /\bsea\b|blue|colou?r/i.test(p.text)) return change(x, { ...back, pic: 2, what: 'The button’s taken its colour from the water beside it. Nothing else has moved.', points: [{ t: 'The colour of the sea', ok: true }], show: [['point', '#go'], ['look', '#go']], showPhone: [['point', '#go'], ['look', '#go']], ...Object.fromEntries(['live', 'livePhone'].map(k => [k, { ...app('sea'), before: app('was=dates'), goes: [{ ...app(), name: 'First go' }] }])) });
-    if (x.id === 'name' && p.choice && !p.text && !p.spots.length) return change(x, { state: 'done', at: Date.now() });
+    if (x.id === 'timer' && p.choice && !p.text && !p.spots.length) return change(x, { state: 'done', at: Date.now() });
     change(x, { ...back, url: undefined, phone: undefined, live: undefined, livePhone: undefined, show: undefined, showPhone: undefined, title: 'What your agent would get', what: `Nobody’s behind this demo, so nothing’s changed. Yours would be told this, and the card would come back with it done:\n\n${await told(p)}` });
   }
   const out = (o, code = 200) => new Response(JSON.stringify(o), { status: code, headers: { 'Content-Type': 'application/json' } });
@@ -28,5 +28,5 @@
   };
   window.fetch = async (u, o) => { const m = /^\/api\/(\w+)/.exec(String(u)); if (!m) return real(u, o); const r = DO[m[1]]?.(typeof o?.body === 'string' ? JSON.parse(o.body) : {}); return r ? out(r) : out({}, 409); };
   if (!location.hash && innerWidth > 760) history.replaceState(null, '', '#nights');
-  addEventListener('DOMContentLoaded', () => { document.getElementById('foot').insertAdjacentHTML('beforeend', '<p id="demo">A demo on a made-up site.<a href="https://github.com/sheawilson0/steer" target="_blank" rel="noopener">Get Steer</a></p>'); });
+  addEventListener('DOMContentLoaded', () => { document.getElementById('foot').insertAdjacentHTML('beforeend', '<p id="demo">A demo, with made-up apps.<a href="https://github.com/sheawilson0/steer" target="_blank" rel="noopener">Get Steer</a></p>'); });
 })();

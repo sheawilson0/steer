@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>Timer</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f04e23">
+<script>document.write(`<script src="../player.js" data-from="${location.origin}"><\/script>`)</script>
+<style>
+@font-face{font-family:Outfit;src:url(../app/outfit.woff2) format('woff2');font-weight:100 900;font-display:block}
+*{box-sizing:border-box}html{height:100%}body{margin:0;min-height:100%;color:#fff;font:500 19px/1.2 Outfit,system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(120% 130% at 78% 0,#ff8a3c,transparent 62%),radial-gradient(90% 110% at 0 100%,#d42a2f,transparent 65%),#f2532a}
+#all{min-height:100dvh;display:grid;grid-template-columns:repeat(3,1fr);align-items:center;padding:0 26px}
+figure{margin:0;display:grid;justify-items:center;gap:30px}figcaption{font-size:20px;font-weight:600}
+.t{position:relative;width:300px;height:330px;display:grid;place-items:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline:0;border-radius:30px}.t:active{cursor:grabbing}.t:focus-visible{box-shadow:0 0 0 3px #fff8}
+.n{display:grid;justify-items:center;font-size:17px;line-height:1.2;pointer-events:none}.n b{font-size:92px;line-height:.95;font-weight:600;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+#ring svg{position:absolute;width:300px;height:300px;overflow:visible}#ring circle{fill:none;stroke:#ffffff38;stroke-width:26}#ring .in{stroke:#fff;stroke-linecap:round;transform:rotate(-90deg);transform-origin:150px 150px}#knob{fill:#f2532a!important;stroke:none!important}
+#pull{width:150px;border-radius:44px;background:#ffffff33;overflow:hidden}#pull i{position:absolute;inset:0;background:#fff;transform-origin:0 100%}#pull .n{position:absolute;left:0;right:0;bottom:26px}#pull .n b{font-size:78px}#pull .over{color:#e0431c}
+#rule{overflow:hidden;width:100%;max-width:340px;mask-image:linear-gradient(90deg,transparent,#000 24%,#000 76%,transparent)}#rule .n{position:absolute;top:62px;left:0;right:0}#ticks{position:absolute;left:50%;bottom:54px;height:84px;display:flex;align-items:flex-end;will-change:transform}#ticks i{flex:none;width:18px;height:38px;position:relative}#ticks i:before{content:'';position:absolute;left:-1.5px;bottom:0;width:3px;height:100%;border-radius:2px;background:#ffffff80}#ticks i:nth-child(5n+1){height:58px}#ticks i:nth-child(5n+1):before{background:#fff}#rule:after{content:'';position:absolute;left:50%;bottom:44px;width:5px;height:96px;margin-left:-2.5px;border-radius:3px;background:#fff}
+@media(max-width:760px){#all{grid-template-columns:1fr;gap:26px;padding:30px 20px 40px}figure{gap:14px}.t{height:300px}#rule{height:230px}#rule .n{top:0}#rule:after{bottom:24px}#ticks{bottom:34px}}
+</style></head><body>
+<main id="all">
+<figure><div class="t" id="ring" role="slider" tabindex="0" aria-label="The ring"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="130"/><circle class="in" cx="150" cy="150" r="130" pathLength="60"/><circle id="knob" r="6"/></svg><div class="n"><b></b>minutes</div></div><figcaption>The ring</figcaption></figure>
+<figure><div class="t" id="pull" role="slider" tabindex="0" aria-label="The block"><div class="n"><b></b>minutes</div><i></i><div class="n over"><b></b>minutes</div></div><figcaption>The block</figcaption></figure>
+<figure><div class="t" id="rule" role="slider" tabindex="0" aria-label="The ruler"><div class="n"><b></b>minutes</div><div id="ticks"></div></div><figcaption>The ruler</figcaption></figure>
+</main>
+<script>
+/* Three ways to set a timer, for showing Steer. They're all the same timer, so moving one moves the others. It shows itself once, until somebody touches it */
+const $ = i => document.getElementById(i), N = [...document.querySelectorAll('.n b')]; let v = 25, mine = false; $('ticks').innerHTML = '<i></i>'.repeat(61);
+function set(x) {
+  v = Math.min(60, Math.max(1, x)); const r = Math.round(v), a = v / 60 * 2 * Math.PI - Math.PI / 2; for (const b of N) b.textContent = r; for (const t of document.querySelectorAll('.t')) { t.setAttribute('aria-valuemin', 1); t.setAttribute('aria-valuemax', 60); t.setAttribute('aria-valuenow', r); t.setAttribute('aria-valuetext', r + ' minutes'); }
+  document.querySelector('#ring .in').style.strokeDasharray = `${v} 60`; $('knob').setAttribute('cx', 150 + 130 * Math.cos(a)); $('knob').setAttribute('cy', 150 + 130 * Math.sin(a));
+  const k = v / 60, f = document.querySelector('#pull i'), o = document.querySelector('#pull .over'), h = $('pull').clientHeight; f.style.transform = `scaleY(${k})`; o.style.clipPath = `inset(${Math.max(0, o.offsetHeight + 26 - h * k)}px 0 0 0)`; $('ticks').style.transform = `translateX(${-v * 18}px)`;
+}
+/* lets go on a whole minute */
+function rest() { const to = Math.round(v), from = v, t = performance.now(); (function go() { const p = Math.min(1, (performance.now() - t) / 220); if (held) return; set(from + (to - from) * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(go); })(); }
+let held = false; const drag = (id, start, move) => { const e = $(id); e.onpointerdown = d => { mine = held = true; e.setPointerCapture(d.pointerId); const s = start(d); e.onpointermove = m => set(move(m, s)); if (id === 'ring') set(move(d, s)); }; e.onpointerup = e.onpointercancel = () => { if (!held) return; held = false; e.onpointermove = null; rest(); }; e.onkeydown = k => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[k.key]; if (d) { k.preventDefault(); mine = true; set(Math.round(v) + d); } }; };
+drag('ring', () => 0, m => { const r = $('ring').getBoundingClientRect(), a = Math.atan2(m.clientY - r.top - r.height / 2, m.clientX - r.left - r.width / 2); let x = (a / (2 * Math.PI) * 60 + 75) % 60; if (v > 45 && x < 15) x = 60; if (v < 15 && x > 45) x = 1; return x; });
+drag('pull', d => [d.clientY, v], (m, [y, w]) => w + (y - m.clientY) / $('pull').clientHeight * 60);
+drag('rule', d => [d.clientX, v], (m, [x, w]) => w + (x - m.clientX) / 18);
+set(25); if (!matchMedia('(prefers-reduced-motion:reduce)').matches && !navigator.webdriver) { const P = [[25, 0], [44, 1100], [12, 2500], [25, 3700]], t = performance.now() + 700, ease = p => p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; (function go() { if (mine) return; const d = performance.now() - t, i = P.findIndex(p => p[1] > d); if (i < 0) return set(25); if (i) set(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * ease((d - P[i - 1][1]) / (P[i][1] - P[i - 1][1]))); requestAnimationFrame(go); })(); }
+</script></body></html>
