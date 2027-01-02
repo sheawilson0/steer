@@ -62,7 +62,7 @@ export async function asItWas(id, kind = 'before') {
 export async function tryIt(id) {
   const x = find(read(), id), dir = join(tmpdir(), 'steer-try'); mkdirSync(dir, { recursive: true }); let bad = 0;
   const one = async (name, size, steps, was) => {
-    const c = await chrome({ ...size, dark: process.env.STEER_DARK === '1' }), lost = new Set(), snap = async f => { const p = join(dir, `${id}-${f}.png`); writeFileSync(p, await c.shot()); console.log(p); };
+    const c = await chrome({ ...size, dark: process.env.STEER_DARK === '1' }), lost = new Set(), snap = async f => { const p = join(dir, `${id}-${f}.jpg`); writeFileSync(p, await c.shot({ type: 'jpeg' })); console.log(p); };   // not a PNG: Node won't take more than 4 MB from Chrome at once, and a page full of photos is
     const state = () => c.run('panes.map(o => ({ old: o.old, name: o.name, lost: o.lost || [] }))');
     try {
       await c.go(at(x)); await c.until('typeof panes !== "undefined" && panes.length > 0', 15000);

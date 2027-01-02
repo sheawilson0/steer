@@ -10,7 +10,8 @@ One page in the browser where somebody looks at what their agents have finished,
 - **Pointing** (`public/player.js`, `lib/spots.mjs`). What's pressed is found again by a selector, and the agent gets that with its name, size and page. The app never hears the press. It works wherever the player does, so a picture or a film gets a small page to sit in.
 - **Writing is for somebody who isn't technical.** The page, the card and the help say "they", never "the user".
 - **Shortcuts** show only when a button's pointed at, in the place its icon was, so nothing moves: R, B, P, N, and 1 to 4 for the answers. Arrows move through the list, Esc leaves the box.
-- **The list** sits straight on the page, so the work is the one thing that stands out. `?empty` and `?new` show the page with nothing waiting and on a first day.
+- **On a laptop, everything they read and press is on the left**, straight on the page, and the work gets the rest at full height. It's one grid (`#stage` is `display:contents`), so nothing's moved about and the box never loses what's being typed. On a phone it's one line under the work, with the answer in the box. A long list shrinks its pictures (`tight`), by how many there are and how tall the window is, never by which card's open.
+- `?empty` and `?new` show the page with nothing waiting and on a first day.
 - **Only this computer can use it.** Every server here listens on loopback, checks the Host it's asked as, and answers are only taken from the page itself, because they start agents that can change things.
 - **The demo** (`demo/`) is the real page and player with `demo.js` standing in for the server, on three made-up apps. `node demo/build.mjs` copies them into `demo/site`, so build it again after changing any, and `--publish` puts it at https://sheawilson0.github.io/steer/. After changing how it looks, retake its pictures (`demo/pics.mjs`) and the README's film (`demo/film.mjs`).
 

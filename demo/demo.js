@@ -28,5 +28,5 @@
   };
   window.fetch = async (u, o) => { const m = /^\/api\/(\w+)/.exec(String(u)); if (!m) return real(u, o); const r = DO[m[1]]?.(typeof o?.body === 'string' ? JSON.parse(o.body) : {}); return r ? out(r) : out({}, 409); };
   if (!location.hash && innerWidth > 760) history.replaceState(null, '', '#nights');
-  addEventListener('DOMContentLoaded', () => { document.getElementById('foot').insertAdjacentHTML('beforeend', '<p id="demo">A demo, with made-up apps.<a href="https://github.com/sheawilson0/steer" target="_blank" rel="noopener">Get Steer</a></p>'); });
+  addEventListener('DOMContentLoaded', () => { const small = matchMedia('(max-width:760px)'), p = document.createElement('p'), put = () => document.getElementById(small.matches ? 'side' : 'app').append(p); p.id = 'demo'; p.innerHTML = 'A demo, with made-up apps.<a href="https://github.com/sheawilson0/steer" target="_blank" rel="noopener">Get Steer</a>'; put(); small.addEventListener('change', put); });
 })();

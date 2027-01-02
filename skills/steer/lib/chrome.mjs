@@ -54,7 +54,7 @@ export async function chrome({ width = 1440, height = 900, phone = false, dark =
       async until(code, ms = 30000) { for (const end = Date.now() + ms; Date.now() < end; await nap(100)) { const v = await run(code).catch(() => null); if (v) return v; } throw new Error('It took too long.'); },
       // a picture of all of it, or one part, at the size it's wanted
       async shot({ clip, size, type = 'png' } = {}) {
-        const c = clip || { x: 0, y: 0, width, height }, r = await send('Page.captureScreenshot', { format: type, ...(type === 'webp' && { quality: 88 }), clip: { ...c, scale: size ? size / c.width / 2 : 1 } });
+        const c = clip || { x: 0, y: 0, width, height }, r = await send('Page.captureScreenshot', { format: type, ...(type !== 'png' && { quality: 88 }), clip: { ...c, scale: size ? size / c.width / 2 : 1 } });
         return Buffer.from(r.data, 'base64');
       },
     };
